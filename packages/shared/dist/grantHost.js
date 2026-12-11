@@ -23,6 +23,7 @@ const BY_NAME = {
 const BY_CLIENT_HOST = {
     'claude.ai': 'claude-code',
     'chatgpt.com': 'codex',
+    'antigravity.google': 'antigravity',
 };
 export function hostForGrantClient(client) {
     return (BY_NAME[client.softwareId?.toLowerCase() ?? ''] ??

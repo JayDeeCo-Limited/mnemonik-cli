@@ -8,6 +8,10 @@ test('names the coding tool from software id, then client name, then client id h
     'claude-code'
   );
   assert.equal(hostForGrantClient({ clientId: 'https://chatgpt.com/codex' }), 'codex');
+  assert.equal(
+    hostForGrantClient({ clientId: 'https://antigravity.google/oauth/client-metadata.json' }),
+    'antigravity'
+  );
   assert.equal(hostForGrantClient({ clientId: 'x', clientName: 'Cursor' }), 'cursor');
   assert.equal(hostForGrantClient({ clientId: 'x', clientName: 'Codex CLI' }), 'codex');
   assert.equal(

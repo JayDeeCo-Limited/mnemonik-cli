@@ -25,6 +25,7 @@ const BY_NAME: Readonly<Record<string, HostName>> = {
 const BY_CLIENT_HOST: Readonly<Record<string, HostName>> = {
   'claude.ai': 'claude-code',
   'chatgpt.com': 'codex',
+  'antigravity.google': 'antigravity',
 };
 
 export interface GrantClient {
