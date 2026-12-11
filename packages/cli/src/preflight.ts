@@ -93,6 +93,18 @@ const hostPaths = (
     join(project, '.cursor', 'hooks.json'),
     join(project, '.cursor'),
   ],
+  // One config for agy, the desktop app and the IDE; the app and IDE also keep
+  // their own settings folders, so an Antigravity that never ran agy is found.
+  antigravity: [
+    join(home, '.gemini', 'config', 'hooks.json'),
+    join(home, '.gemini', 'config', 'mcp_config.json'),
+    join(home, '.gemini', 'antigravity-cli'),
+    join(home, '.antigravity'),
+    join(home, '.config', 'Antigravity'),
+    join(home, 'Library', 'Application Support', 'Antigravity'),
+    join(home, 'AppData', 'Roaming', 'Antigravity'),
+    join(project, '.agents', 'hooks.json'),
+  ],
 });
 
 /** The launch editors present on this machine, by their files alone. */

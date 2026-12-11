@@ -93,9 +93,16 @@ export async function evaluateRoot(
   )
     return { allowed: false, root, reason: 'user_data_directory' };
   if (
-    ['.claude', '.codex', '.cursor', '.grok', '.copilot', '.mnemonik'].some((name) =>
-      within(root, paths.join(home, name), platform)
-    )
+    [
+      '.claude',
+      '.codex',
+      '.cursor',
+      '.grok',
+      '.copilot',
+      '.gemini',
+      '.antigravity',
+      '.mnemonik',
+    ].some((name) => within(root, paths.join(home, name), platform))
   )
     return { allowed: false, root, reason: 'host_config_directory' };
   const nonGit = 'repository' in resolution && resolution.repository.kind === 'plain';

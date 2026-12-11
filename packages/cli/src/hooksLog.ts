@@ -21,7 +21,7 @@ import { launchHostLabels } from './install/adapters.js';
  * dispatcher and traces as `copilot`; it is not a launch host, so this list is
  * the reader's own.
  */
-export const tracedHosts = ['claude-code', 'codex', 'cursor', 'copilot'] as const;
+export const tracedHosts = ['claude-code', 'codex', 'cursor', 'antigravity', 'copilot'] as const;
 export type TracedHost = (typeof tracedHosts)[number];
 export const tracedHostLabels: Record<TracedHost, string> = {
   ...launchHostLabels,

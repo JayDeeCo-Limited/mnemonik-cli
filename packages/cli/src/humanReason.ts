@@ -379,7 +379,7 @@ export const bootstrapFailureMessage =
 /** Older journals mix sentences and reason codes. Preserve their sentences and actionable paths. */
 export function humanReport(report: string): string {
   const malformedHost =
-    /^(claude-code|codex|cursor): (?:invalid_json|invalid_toml|foreign_schema)\.$/u.exec(
+    /^(claude-code|codex|cursor|antigravity): (?:invalid_json|invalid_toml|foreign_schema)\.$/u.exec(
       report
     )?.[1];
   if (malformedHost) {
@@ -388,7 +388,9 @@ export function humanReport(report: string): string {
         ? 'Claude Code'
         : malformedHost === 'codex'
           ? 'Codex'
-          : 'Cursor';
+          : malformedHost === 'antigravity'
+            ? 'Antigravity'
+            : 'Cursor';
     return `${name} was skipped because Mnemonik could not use its settings file.`;
   }
   const code =

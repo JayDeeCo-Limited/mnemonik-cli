@@ -52,7 +52,8 @@ Usage: mnemonik install [options]
 
 Options
   --hosts <list>              Coding tools to connect: claude-code, codex,
-                              cursor. Default: every one found on this machine.
+                              cursor, antigravity. Default: every one found on
+                              this machine.
   --components <list>         Set up only these parts: hooks, mcp, scanner.
                               Default: all three.
   --scan-roots <list>         Project folders to index, comma separated.
@@ -139,7 +140,8 @@ coding tool.
 Usage: mnemonik connect <tool>
 
 Arguments
-  <tool>                      claude-code, codex, or cursor. Required.
+  <tool>                      claude-code, codex, cursor, or antigravity.
+                              Required.
 
 Example
   mnemonik connect codex
@@ -299,7 +301,7 @@ Usage: mnemonik update [options]
 
 Options
   --host <tool>               Update one coding tool's hooks only:
-                              claude-code, codex, cursor.
+                              claude-code, codex, cursor, antigravity.
   --component scanner         Update background indexing only.
   --automatic                 Print nothing. Used by scheduled updates.
 
@@ -317,7 +319,7 @@ Usage: mnemonik repair [options]
 
 Options
   --host <tool>               Repair one coding tool only: claude-code, codex,
-                              cursor.
+                              cursor, antigravity.
   --component <name>          Repair one part only: hooks, mcp.
   --apply                     Also switch Codex's hooks back on if Codex has
                               them turned off. Only when repair asks for it.
@@ -416,7 +418,8 @@ tool's sign-in with when it was created and last used. Changes nothing.
 Usage: mnemonik auth status [--host <tool>]
 
 Options
-  --host <tool>               One coding tool only: claude-code, codex, cursor.
+  --host <tool>               One coding tool only: claude-code, codex, cursor,
+                              antigravity.
 
 Example
   mnemonik auth status
@@ -432,7 +435,7 @@ Usage: mnemonik auth logout [--host <tool>] [--confirm]
 
 Options
   --host <tool>               Sign out one coding tool: claude-code, codex,
-                              cursor.
+                              cursor, antigravity.
   --component scanner         Revoke background indexing's access to your
                               account. Indexing stops on its next upload.
   --confirm                   Skip the question.
@@ -672,7 +675,7 @@ Usage: mnemonik hooks log [options]
 
 Options
   --host <tool>               One coding tool only: claude-code, codex, cursor,
-                              copilot.
+                              antigravity, copilot.
   --last <n>                  How many runs to show. Default: 20.
   --follow                    Keep watching and show each run as it ends.
                               Press Ctrl-C to stop.

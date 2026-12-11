@@ -13,6 +13,9 @@ const BY_NAME = {
     cursor: 'cursor',
     grok: 'grok',
     'grok build': 'grok',
+    antigravity: 'antigravity',
+    'antigravity-client': 'antigravity',
+    'google antigravity': 'antigravity',
     'github copilot': 'vscode-copilot',
     'vs code copilot': 'vscode-copilot',
     'vscode-copilot': 'vscode-copilot',
@@ -33,6 +36,7 @@ export const CODING_TOOL_NAMES = {
     cursor: 'Cursor',
     grok: 'Grok',
     'vscode-copilot': 'VS Code Copilot',
+    antigravity: 'Antigravity',
 };
 export const CODING_TOOL_SIGN_IN = {
     'claude-code': {
@@ -43,6 +47,10 @@ export const CODING_TOOL_SIGN_IN = {
     cursor: {
         kind: 'in_tool',
         step: 'In Cursor, open Cursor Settings, Customize, MCPs, then Authenticate.',
+    },
+    antigravity: {
+        kind: 'in_tool',
+        step: 'In Antigravity, type /mcp, choose mnemonik, then sign in.',
     },
 };
 //# sourceMappingURL=grantHost.js.map

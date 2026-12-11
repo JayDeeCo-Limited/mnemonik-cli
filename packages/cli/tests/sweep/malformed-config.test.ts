@@ -33,7 +33,9 @@ describe('malformed host configuration', () => {
     const journal = await fixture.journal();
     expect(journal.state).toBe('LIMITED');
     expect(journal.hosts).not.toContain(testCase.host);
-    expect(journal.targets.filter((target) => target.kind === 'host')).toHaveLength(2);
+    expect(journal.targets.filter((target) => target.kind === 'host')).toHaveLength(
+      hostOrder.length - 1
+    );
     for (const host of hostOrder.filter((host) => host !== testCase.host))
       expect(await readFile(fixture.hostPaths[host], 'utf8')).toContain(`"mnemonik":"${host}"`);
   });

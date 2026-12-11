@@ -11,7 +11,7 @@ export interface WindowsBinary {
 
 /** Native locations shared by preflight discovery and verified host adapters. */
 export function hostBinaryDescriptor(
-  host: 'claude-code' | 'codex' | 'cursor',
+  host: 'claude-code' | 'codex' | 'cursor' | 'antigravity',
   deps: Pick<AdapterDependencies, 'env' | 'platform'> = {}
 ): { binary: string; windowsBinary: WindowsBinary; desktopPaths?: string[] } {
   if (host === 'claude-code')
@@ -46,6 +46,34 @@ export function hostBinaryDescriptor(
         extensions: ['.cmd', '.exe'],
       },
     };
+  if (host === 'antigravity') {
+    // One hook config serves the agy CLI, the desktop app and the IDE: detect
+    // whichever is installed. agy prints a bare version; the IDE's launcher
+    // prints the editor's version, commit and architecture like Cursor's.
+    const platform = deps.platform ?? process.platform;
+    const home = deps.env?.HOME ?? homedir();
+    return {
+      binary: 'agy',
+      desktopPaths:
+        platform === 'darwin'
+          ? [
+              join(home, '.local/bin/agy'),
+              '/Applications/Antigravity.app/Contents/Resources/app/bin/antigravity',
+            ]
+          : [
+              join(home, '.local/bin/agy'),
+              '/usr/share/antigravity/bin/antigravity',
+              '/opt/Antigravity/resources/app/bin/antigravity',
+            ],
+      windowsBinary: {
+        locations: [
+          ['USERPROFILE', '.local/bin/agy.exe'],
+          ['LOCALAPPDATA', 'Programs/Antigravity/bin/antigravity.cmd'],
+        ],
+        extensions: ['.exe', '.cmd'],
+      },
+    };
+  }
   return {
     binary: 'cursor',
     desktopPaths:

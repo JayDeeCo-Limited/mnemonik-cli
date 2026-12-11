@@ -1234,6 +1234,9 @@ async function storedAuthorizations(deps, hosts) {
         'claude-code': () => claudeCodeStoredAuthorization({ home, ...deps.claudeCodeStore }),
         codex: () => codexStoredAuthorization({ home, ...deps.codexStore }),
         cursor: () => cursorStoredAuthorization({ home, ...deps.cursorStore }),
+        // Antigravity keeps its MCP sign-in in its own token store, which no reader
+        // here understands yet; the server's record answers for it.
+        antigravity: async () => undefined,
     };
     return new Map(await Promise.all(hosts.map(async (host) => [host, await readers[host]().catch(() => undefined)])));
 }
@@ -1995,7 +1998,7 @@ export async function runCli(args, deps = {}) {
             return argumentError(['hooks', 'log'], ['hooks', 'log'], rest, 0);
         const host = parsed.flags.get('host');
         if (host !== undefined && !tracedHosts.includes(host))
-            return usageFailure(output, parsed, { reason: 'invalid_value', path: ['hooks', 'log'], detail: String(host) }, `Unknown coding tool: ${String(host)}. Use claude-code, codex, cursor or copilot.`);
+            return usageFailure(output, parsed, { reason: 'invalid_value', path: ['hooks', 'log'], detail: String(host) }, `Unknown coding tool: ${String(host)}. Use claude-code, codex, cursor, antigravity or copilot.`);
         const lastFlag = parsed.flags.get('last');
         const last = lastFlag === undefined ? 20 : Number(lastFlag);
         if (!Number.isInteger(last) || last < 1 || last > 10_000)

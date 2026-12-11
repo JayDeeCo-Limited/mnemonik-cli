@@ -12,7 +12,7 @@ export interface JourneyValues {
   remaining?: number;
   reason?: string;
   action?: string;
-  hosts?: readonly ('claude-code' | 'codex' | 'cursor')[];
+  hosts?: readonly ('claude-code' | 'codex' | 'cursor' | 'antigravity')[];
 }
 
 export interface SetupItem {
@@ -81,6 +81,9 @@ export function editorAuthorizationRows(hosts: JourneyValues['hosts'] = []): str
       : []),
     ...(selected.has('cursor')
       ? ['Cursor Desktop   open Cursor Settings, Customize, MCPs, then Authenticate']
+      : []),
+    ...(selected.has('antigravity')
+      ? ['Antigravity      type /mcp, choose mnemonik, then sign in']
       : []),
   ];
 }

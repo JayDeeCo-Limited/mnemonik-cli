@@ -74,7 +74,16 @@ export async function evaluateRoot(resolution, options) {
             env.APPDATA ?? paths.join(home, 'AppData', 'Roaming'),
         ].some((directory) => within(root, paths.resolve(directory), platform)))
         return { allowed: false, root, reason: 'user_data_directory' };
-    if (['.claude', '.codex', '.cursor', '.grok', '.copilot', '.mnemonik'].some((name) => within(root, paths.join(home, name), platform)))
+    if ([
+        '.claude',
+        '.codex',
+        '.cursor',
+        '.grok',
+        '.copilot',
+        '.gemini',
+        '.antigravity',
+        '.mnemonik',
+    ].some((name) => within(root, paths.join(home, name), platform)))
         return { allowed: false, root, reason: 'host_config_directory' };
     const nonGit = 'repository' in resolution && resolution.repository.kind === 'plain';
     if (nonGit && (await broadWorkspace(root)))

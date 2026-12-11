@@ -15,6 +15,9 @@ const BY_NAME: Readonly<Record<string, HostName>> = {
   cursor: 'cursor',
   grok: 'grok',
   'grok build': 'grok',
+  antigravity: 'antigravity',
+  'antigravity-client': 'antigravity',
+  'google antigravity': 'antigravity',
   'github copilot': 'vscode-copilot',
   'vs code copilot': 'vscode-copilot',
   'vscode-copilot': 'vscode-copilot',
@@ -45,6 +48,7 @@ export const CODING_TOOL_NAMES: Readonly<Record<HostName, string>> = {
   cursor: 'Cursor',
   grok: 'Grok',
   'vscode-copilot': 'VS Code Copilot',
+  antigravity: 'Antigravity',
 };
 
 /**
@@ -57,7 +61,7 @@ export const CODING_TOOL_NAMES: Readonly<Record<HostName, string>> = {
  */
 export type CodingToolSignIn = { kind: 'connect' } | { kind: 'in_tool'; step: string };
 export const CODING_TOOL_SIGN_IN: Readonly<
-  Record<'claude-code' | 'codex' | 'cursor', CodingToolSignIn>
+  Record<'claude-code' | 'codex' | 'cursor' | 'antigravity', CodingToolSignIn>
 > = {
   'claude-code': {
     kind: 'in_tool',
@@ -67,5 +71,9 @@ export const CODING_TOOL_SIGN_IN: Readonly<
   cursor: {
     kind: 'in_tool',
     step: 'In Cursor, open Cursor Settings, Customize, MCPs, then Authenticate.',
+  },
+  antigravity: {
+    kind: 'in_tool',
+    step: 'In Antigravity, type /mcp, choose mnemonik, then sign in.',
   },
 };

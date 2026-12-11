@@ -256,13 +256,13 @@ it('uninstalls only Cursor user hooks and preserves foreign entries and other ho
     hostManagement: f.deps,
     stdout: { write() {} },
   });
-  expect((await readOwnership(f.deps.stateDir)).targets).toHaveLength(2);
+  expect((await readOwnership(f.deps.stateDir)).targets).toHaveLength(old.targets.length - 1);
   expect(JSON.parse(await readFile(path, 'utf8')).hooks.beforeSubmitPrompt).toEqual([foreign]);
   expect(await readFile(path, 'utf8')).toContain(
     JSON.stringify(foreign, null, 2).split('\n')[1]!.trim()
   );
   for (const file of unchanged) expect(await readFile(file.path)).toEqual(file.bytes);
-}, 60_000);
+}, 120_000);
 
 it('uninstall deletes a created config but keeps a pre-existing empty config', async () => {
   for (const preExisting of [false, true]) {
@@ -406,9 +406,11 @@ it('updates independently with mixed digests and unchanged Codex command on corr
   }
   expect(await readFile(codex.profilePath)).toEqual(codexBytes);
   expect(result.results.find((r) => r.target === codex.id)!.reason).toBe('digest_mismatch');
-  expect(result.results.filter((r) => r.status === 'READY')).toHaveLength(2);
+  expect(result.results.filter((r) => r.status === 'READY')).toHaveLength(
+    before.targets.length - 1
+  );
   expect(result.reports.some((r) => r.includes('shared runtime'))).toBe(true);
-}, 120_000);
+}, 240_000);
 
 it('a hook update that fails its check puts the previous runtime back and reports the failure', async () => {
   const f = await fixture();

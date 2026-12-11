@@ -68,6 +68,10 @@ export const HOST_HOOK_TIMEOUT_MS = {
   codex: 5000,
   grok: 5000,
   cursor: 30_000,
+  // Antigravity runs every hook before each model call (PreInvocation); its
+  // default is 30 s. Ten seconds leaves the hedged fetch and the edit report
+  // room while a stalled server still costs a model call ten seconds at most.
+  antigravity: 10_000,
 } as const;
 export type HookHost = keyof typeof HOST_HOOK_TIMEOUT_MS;
 

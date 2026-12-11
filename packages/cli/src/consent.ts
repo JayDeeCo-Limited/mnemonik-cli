@@ -35,7 +35,10 @@ const decisions: Record<string, ConsentDecision> = {
     question: 'Which coding tools should Mnemonik connect: Claude Code, Codex or Cursor?',
     then: 'Then run the command again with --hosts and their answer, for example --hosts claude-code,codex.',
     answers: [
-      { answer: 'the coding tools they name', add: ['--hosts <claude-code,codex,cursor>'] },
+      {
+        answer: 'the coding tools they name',
+        add: ['--hosts <claude-code,codex,cursor,antigravity>'],
+      },
     ],
   },
   'scan-roots': {

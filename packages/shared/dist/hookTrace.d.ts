@@ -1,4 +1,4 @@
-export type HookTraceHost = 'cursor' | 'claude-code' | 'codex' | 'copilot';
+export type HookTraceHost = 'cursor' | 'claude-code' | 'codex' | 'copilot' | 'antigravity';
 /** Past this size the file is renamed to `<host>.jsonl.1` (replacing any older one). */
 export declare const HOOK_TRACE_MAX_BYTES: number;
 export declare const HOOK_TRACE_ENV = "MNEMONIK_HOOK_TRACE";

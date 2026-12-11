@@ -488,7 +488,7 @@ describe('joined install journal', () => {
     } as typeof f.deps);
     expect(scannerReached).toBe(true);
     expect(result.journal.phase).toBe('complete');
-    expect((await readOwnership(f.deps.stateDir)).targets).toHaveLength(3);
+    expect((await readOwnership(f.deps.stateDir)).targets).toHaveLength(selected.length);
     expect(result.reports.join(' ')).toContain('Scanner was skipped');
     expect(result.journal.state).toBe('LIMITED');
   }, 180_000);
@@ -1193,11 +1193,11 @@ describe('host state matrix', () => {
       ]),
       f.deps
     );
-    expect(result.results).toHaveLength(6);
+    expect(result.results).toHaveLength(f.selections.length * 2);
     expect(result.results.every((row) => row.status === 'READY')).toBe(true);
     expect(result.journal.state).toBe('READY');
     const owned = (await readOwnership(f.deps.stateDir)).targets;
-    expect(owned).toHaveLength(6);
+    expect(owned).toHaveLength(f.selections.length * 2);
     expect(owned.every((target) => target.editorVersion === undefined)).toBe(true);
     expect(owned.map((target) => target.host)).not.toContain('grok');
     await expect(readFile(join(f.home, '.grok', 'hooks', 'hooks.json'))).rejects.toMatchObject({
@@ -1244,7 +1244,7 @@ describe('host state matrix', () => {
     expect(
       result.results.filter((row) => row.signedIn).map((row) => row.target.split(':')[0])
     ).toEqual([host]);
-  }, 60_000);
+  }, 120_000);
 
   it('maintenance verifies declarations without login, grant polling, or waiting', async () => {
     const f = await fixture();
@@ -1297,9 +1297,9 @@ describe('host state matrix', () => {
     );
     expect(launch).not.toHaveBeenCalled();
     expect(list).not.toHaveBeenCalled();
-    expect(verify).toHaveBeenCalledTimes(6);
-    expect(result.results.map((row) => row.elapsedMs)).toEqual([7, 7, 7, 7, 7, 7]);
-  }, 120_000);
+    expect(verify).toHaveBeenCalledTimes(before.targets.length);
+    expect(result.results.map((row) => row.elapsedMs)).toEqual(before.targets.map(() => 7));
+  }, 240_000);
 
   it('upgrade: advances hosts independently and rolls one failed native verification back with mixed results', async () => {
     const f = await fixture();
@@ -1312,7 +1312,9 @@ describe('host state matrix', () => {
 
     const result = await runHosts('update', before.targets, f.deps);
     const after = await readOwnership(f.deps.stateDir);
-    expect(result.results.filter((row) => row.status === 'READY')).toHaveLength(2);
+    expect(result.results.filter((row) => row.status === 'READY')).toHaveLength(
+      before.targets.length - 1
+    );
     expect(result.results.find((row) => row.target === cursor.id)).toMatchObject({
       status: 'ACTION_REQUIRED',
       reason: 'hooks_missing',
@@ -1320,7 +1322,9 @@ describe('host state matrix', () => {
     });
     expect(after.targets.find((target) => target.id === cursor.id)?.version).toBe(cursor.version);
     expect(await readFile(cursor.profilePath)).toEqual(cursorBytes);
-    expect(after.targets.filter((target) => target.version === '99.0.0')).toHaveLength(2);
+    expect(after.targets.filter((target) => target.version === '99.0.0')).toHaveLength(
+      before.targets.length - 1
+    );
   }, 240_000);
 
   it('update with READY targets exits zero', async () => {
@@ -1440,9 +1444,10 @@ describe('host state matrix', () => {
       ])
     ) as HostPackageImports;
     const resumed = await runHosts('install', targets(f, 'hooks'), f.deps);
-    expect(resumed.results).toHaveLength(3);
-    expect([...plans.values()]).toEqual([0, 0, 1]);
-    expect((await readOwnership(f.deps.stateDir)).targets).toHaveLength(3);
+    // The first two completed; every host after them is planned once.
+    expect(resumed.results).toHaveLength(hostOrder.length);
+    expect([...plans.values()]).toEqual(hostOrder.map((_, index) => (index < 2 ? 0 : 1)));
+    expect((await readOwnership(f.deps.stateDir)).targets).toHaveLength(hostOrder.length);
   }, 180_000);
 
   it('conflicting: adds our Claude hook beside a foreign one and refuses a foreign Mnemonik MCP URL', async () => {
@@ -1809,6 +1814,6 @@ describe('host state matrix', () => {
     }
     expect(await readFile(otherScope)).toEqual(otherBytes);
     expect(f.revoked).toEqual([]);
-    expect(f.grants).toHaveLength(3);
+    expect(f.grants).toHaveLength(hostOrder.length);
   }, 300_000);
 });

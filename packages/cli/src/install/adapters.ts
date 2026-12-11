@@ -23,13 +23,14 @@ export type {
 } from '@mnemonik/shared';
 import { bytesAt } from './journal.js';
 
-export const launchHosts = ['claude-code', 'codex', 'cursor'] as const;
+export const launchHosts = ['claude-code', 'codex', 'cursor', 'antigravity'] as const;
 export type LaunchHost = (typeof launchHosts)[number];
 export const hostOrder = launchHosts;
 export const launchHostLabels = {
   'claude-code': 'Claude Code',
   codex: 'Codex',
   cursor: 'Cursor',
+  antigravity: 'Antigravity',
 } as const;
 export type HostPackageImports = {
   [H in LaunchHost]: (runtime: Verified) => Promise<{
@@ -45,6 +46,7 @@ export const hostPackageImports: HostPackageImports = {
   'claude-code': loadAdapter,
   codex: loadAdapter,
   cursor: loadAdapter,
+  antigravity: loadAdapter,
 };
 
 export class SimulatedHostAdapter implements HostAdapter {

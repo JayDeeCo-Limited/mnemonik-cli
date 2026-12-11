@@ -106,8 +106,8 @@ async function signedRelease(prefix: string, version: string, marker: string) {
   ].join('\n');
   const fetcher: typeof fetch = async (url) => {
     const requested = String(url);
-    if (requested.endsWith('/release-manifest.json')) return new Response(manifest);
-    if (requested.endsWith('/release-manifest.json.minisig')) return new Response(signature);
+    if (requested.endsWith('/release-packages.json')) return new Response(manifest);
+    if (requested.endsWith('/release-packages.json.minisig')) return new Response(signature);
     if (requested === address) return new Response(tarball);
     return Response.json({ name: '@mnemonik/cli', version, dist: { integrity, tarball: address } });
   };

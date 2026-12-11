@@ -24,11 +24,18 @@ export interface ReleaseManifest {
   digestsSha256: string;
   platforms: Record<string, Manifest>;
 }
+/**
+ * The packages this CLI needs signed in a release. It reads them from release-packages.json,
+ * which carries every package of the release and may name more than these. release-manifest.json
+ * stays at the four names that CLIs released before Antigravity require exactly
+ * (scripts/release-artifacts.mjs), so those CLIs can still update.
+ */
 export const releasePackageNames = [
   '@mnemonik/cli',
   '@mnemonik/claude-code-hooks',
   '@mnemonik/codex-hooks',
   '@mnemonik/cursor-hooks',
+  '@mnemonik/antigravity-hooks',
 ] as const;
 export interface SignedReleaseManifest {
   schemaVersion: 1;
@@ -218,7 +225,7 @@ export async function signedReleaseManifest(
   identity = RELEASE_MINISIGN_PUBLIC_KEY
 ): Promise<SignedReleaseManifest> {
   if (!/^\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(version)) throw new RuntimeError('unsigned');
-  const base = `${releaseRoot}scanner-v${version}/release-manifest.json`;
+  const base = `${releaseRoot}scanner-v${version}/release-packages.json`;
   let bytes: Buffer;
   try {
     bytes = await releaseBytes(base, fetcher);
@@ -256,7 +263,8 @@ export async function signedReleaseManifest(
   if (
     manifest.schemaVersion !== 1 ||
     manifest.version !== version ||
-    names.join() !== [...releasePackageNames].sort().join() ||
+    // A later release may sign packages this CLI does not know; it needs only its own.
+    releasePackageNames.some((name) => !names.includes(name)) ||
     names.some((name) => {
       const entry = manifest.packages[name];
       return (

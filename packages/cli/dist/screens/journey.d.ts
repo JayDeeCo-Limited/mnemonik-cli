@@ -9,7 +9,7 @@ export interface JourneyValues {
     remaining?: number;
     reason?: string;
     action?: string;
-    hosts?: readonly ('claude-code' | 'codex' | 'cursor')[];
+    hosts?: readonly ('claude-code' | 'codex' | 'cursor' | 'antigravity')[];
 }
 export interface SetupItem {
     value: string;

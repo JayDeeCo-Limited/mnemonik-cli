@@ -5,7 +5,13 @@ export interface ReleaseManifest {
     digestsSha256: string;
     platforms: Record<string, Manifest>;
 }
-export declare const releasePackageNames: readonly ['@mnemonik/cli', '@mnemonik/claude-code-hooks', '@mnemonik/codex-hooks', '@mnemonik/cursor-hooks'];
+/**
+ * The packages this CLI needs signed in a release. It reads them from release-packages.json,
+ * which carries every package of the release and may name more than these. release-manifest.json
+ * stays at the four names that CLIs released before Antigravity require exactly
+ * (scripts/release-artifacts.mjs), so those CLIs can still update.
+ */
+export declare const releasePackageNames: readonly ['@mnemonik/cli', '@mnemonik/claude-code-hooks', '@mnemonik/codex-hooks', '@mnemonik/cursor-hooks', '@mnemonik/antigravity-hooks'];
 export interface SignedReleaseManifest {
     schemaVersion: 1;
     version: string;

@@ -26,6 +26,7 @@ const editorFiles = [
     ['claude-code', 'Claude Code', '.claude/settings.json', '.claude.json'],
     ['codex', 'Codex', '.codex/hooks.json', '.codex/config.toml'],
     ['cursor', 'Cursor', '.cursor/hooks.json', '.cursor/mcp.json'],
+    ['antigravity', 'Antigravity', '.gemini/config/hooks.json', '.gemini/config/mcp_config.json'],
 ];
 const object = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
 function hookCommands(value, owner) {
@@ -125,6 +126,7 @@ export const mcpTurnOnAction = {
     'claude-code': 'In Claude Code, type /mcp, choose mnemonik, then turn it on.',
     codex: 'Open ~/.codex/config.toml, find mnemonik and set enabled = true.',
     cursor: 'Open Cursor Settings, Customize, MCPs, then turn on mnemonik.',
+    antigravity: 'In Antigravity, type /mcp, choose mnemonik, then turn it on.',
 };
 /** What a person does about a settings file the coding tool cannot read. */
 export const UNREADABLE_SETTINGS_ACTION = 'Run mnemonik repair; if it cannot fix the file, correct that line by hand.';

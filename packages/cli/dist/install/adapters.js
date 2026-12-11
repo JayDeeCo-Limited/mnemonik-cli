@@ -1,12 +1,13 @@
 import { pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
 import { bytesAt } from './journal.js';
-export const launchHosts = ['claude-code', 'codex', 'cursor'];
+export const launchHosts = ['claude-code', 'codex', 'cursor', 'antigravity'];
 export const hostOrder = launchHosts;
 export const launchHostLabels = {
     'claude-code': 'Claude Code',
     codex: 'Codex',
     cursor: 'Cursor',
+    antigravity: 'Antigravity',
 };
 // The caller supplies a freshly verified store result, never an npm cache path.
 const loadAdapter = (runtime) => import(pathToFileURL(join(dirname(runtime.entry), 'adapter.js')).href);
@@ -14,6 +15,7 @@ export const hostPackageImports = {
     'claude-code': loadAdapter,
     codex: loadAdapter,
     cursor: loadAdapter,
+    antigravity: loadAdapter,
 };
 export class SimulatedHostAdapter {
     name;

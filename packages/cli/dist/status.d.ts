@@ -11,10 +11,10 @@ import { type ProjectCommandDependencies, type ProjectExecutor, type ProjectRead
 import type { ScannerPickerResult } from './scanner/picker.js';
 import type { PreflightResult } from './preflight.js';
 import { type LauncherOptions, type LauncherStatus } from './launcher.js';
-declare const editorFiles: readonly [readonly ['claude-code', 'Claude Code', '.claude/settings.json', '.claude.json'], readonly ['codex', 'Codex', '.codex/hooks.json', '.codex/config.toml'], readonly ['cursor', 'Cursor', '.cursor/hooks.json', '.cursor/mcp.json']];
+declare const editorFiles: readonly [readonly ['claude-code', 'Claude Code', '.claude/settings.json', '.claude.json'], readonly ['codex', 'Codex', '.codex/hooks.json', '.codex/config.toml'], readonly ['cursor', 'Cursor', '.cursor/hooks.json', '.cursor/mcp.json'], readonly ['antigravity', 'Antigravity', '.gemini/config/hooks.json', '.gemini/config/mcp_config.json']];
 export declare function localEditorStatus(home: string): Promise<{
-    host: "claude-code" | "codex" | "cursor";
-    name: "Claude Code" | "Codex" | "Cursor";
+    host: "antigravity" | "claude-code" | "codex" | "cursor";
+    name: "Antigravity" | "Claude Code" | "Codex" | "Cursor";
     marked: boolean;
     hooks: boolean;
     credentialFamily?: string | undefined;
@@ -171,8 +171,8 @@ export type AuthorizationEntry = ({
 } & CliSignIn);
 /** The coding tools installed on this machine: chosen at install or marked in their own settings. */
 export declare function installedCodingTools(home: string, stateDir: string): Promise<{
-    host: "claude-code" | "codex" | "cursor";
-    name: "Claude Code" | "Codex" | "Cursor";
+    host: "antigravity" | "claude-code" | "codex" | "cursor";
+    name: "Antigravity" | "Claude Code" | "Codex" | "Cursor";
     marked: boolean;
     hooks: boolean;
     credentialFamily?: string | undefined;

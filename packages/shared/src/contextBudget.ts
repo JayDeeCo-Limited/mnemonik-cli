@@ -14,6 +14,7 @@ export const REFLEX_NOTE_BUDGET_BYTES = {
   cursor: 6_000,
   grok: 6_000,
   vscode: 6_000,
+  antigravity: 6_000,
 } as const;
 
 export interface ContextBudgetItem {

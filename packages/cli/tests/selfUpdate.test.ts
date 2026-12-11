@@ -11,7 +11,7 @@ import { ensureLauncher } from '../src/launcher.js';
 import { runCli } from '../src/router.js';
 import { installBootstrap } from '../src/runtime/bootstrap.js';
 import { cliUpdateHint, latestCliVersion, updateCli } from '../src/runtime/selfUpdate.js';
-import { npmReleaseSource } from '../src/runtime/releaseSource.js';
+import { npmReleaseSource, releasePackageNames } from '../src/runtime/releaseSource.js';
 import * as releaseSources from '../src/runtime/releaseSource.js';
 import { RuntimeStore, hash, type RuntimeSource } from '../src/runtime/store.js';
 import * as runtimes from '../src/runtime/store.js';
@@ -127,16 +127,12 @@ const pinnedSigningKey = {
     ].join('\n');
   },
 };
-const releaseManifest = (version: string) => ({
+// The release-packages.json a release signs: every package of the release.
+const releaseManifest = (version: string, names: readonly string[] = releasePackageNames) => ({
   schemaVersion: 1,
   version,
   packages: Object.fromEntries(
-    [
-      '@mnemonik/cli',
-      '@mnemonik/claude-code-hooks',
-      '@mnemonik/codex-hooks',
-      '@mnemonik/cursor-hooks',
-    ].map((name) => [
+    names.map((name) => [
       name,
       {
         version,
@@ -154,9 +150,9 @@ const manifestFetcher =
   async (url, options) => {
     const address = String(url);
     requests.push(address);
-    if (address.endsWith('/release-manifest.json'))
+    if (address.endsWith('/release-packages.json'))
       return manifest ? new Response(manifest) : new Response(null, { status: 404 });
-    if (address.endsWith('/release-manifest.json.minisig'))
+    if (address.endsWith('/release-packages.json.minisig'))
       return signature ? new Response(signature) : new Response(null, { status: 404 });
     return registry(url, options);
   };
@@ -217,9 +213,9 @@ const compactMetadata = (version: string) =>
   });
 const registry = vi.fn<typeof fetch>(async (url) => {
   if (String(url) === COMPACT_METADATA_URL) return compactMetadata(latest);
-  if (String(url).endsWith('/release-manifest.json'))
+  if (String(url).endsWith('/release-packages.json'))
     return new Response(JSON.stringify(releaseManifest(latest)));
-  if (String(url).endsWith('/release-manifest.json.minisig')) {
+  if (String(url).endsWith('/release-packages.json.minisig')) {
     const manifest = Buffer.from(JSON.stringify(releaseManifest(latest)));
     return new Response(pinnedSigningKey.sign(manifest));
   }
@@ -330,8 +326,8 @@ it('plain update --json installs latest, retaining the old CLI as previous', asy
   expect(registry.mock.calls.map(([url]) => String(url))).toEqual([
     'https://registry.npmjs.org/%40mnemonik%2Fcli/latest',
     'https://registry.npmjs.org/%40mnemonik%2Fcli/1.1.0',
-    'https://github.com/JayDeeCo-Limited/mnemonik-cli/releases/download/scanner-v1.1.0/release-manifest.json',
-    'https://github.com/JayDeeCo-Limited/mnemonik-cli/releases/download/scanner-v1.1.0/release-manifest.json.minisig',
+    'https://github.com/JayDeeCo-Limited/mnemonik-cli/releases/download/scanner-v1.1.0/release-packages.json',
+    'https://github.com/JayDeeCo-Limited/mnemonik-cli/releases/download/scanner-v1.1.0/release-packages.json.minisig',
     dist(latest).tarball,
   ]);
 });
@@ -574,7 +570,41 @@ it('updates from a matching tarball only after verifying the signed release mani
     current: { version: '1.1.0' },
     previous: { version: '1.0.0' },
   });
-  expect(requests.filter((url) => url.includes('release-manifest.json'))).toHaveLength(2);
+  expect(requests.filter((url) => url.includes('release-packages.json'))).toHaveLength(2);
+});
+it('accepts a signed release naming packages this CLI does not know', async () => {
+  const key = signingKey();
+  const manifest = Buffer.from(
+    JSON.stringify(releaseManifest(latest, [...releasePackageNames, '@mnemonik/later-hooks']))
+  );
+  expect(
+    await updateCli(store, {
+      fetcher: manifestFetcher(manifest, key.sign(manifest)),
+      releaseKey: key.identity,
+    })
+  ).toMatchObject({ status: 'UPDATED', oldVersion: '1.0.0', newVersion: '1.1.0' });
+});
+it('refuses a signed release missing a package this CLI needs', async () => {
+  const key = signingKey();
+  const before = await readFile(store.pointerPath('cli'));
+  for (const missing of releasePackageNames) {
+    const manifest = Buffer.from(
+      JSON.stringify(
+        releaseManifest(
+          latest,
+          releasePackageNames.filter((name) => name !== missing)
+        )
+      )
+    );
+    expect(
+      await updateCli(store, {
+        fetcher: manifestFetcher(manifest, key.sign(manifest)),
+        releaseKey: key.identity,
+      }),
+      missing
+    ).toMatchObject({ status: 'FAILED', reason: 'unsigned' });
+  }
+  expect(await readFile(store.pointerPath('cli'))).toEqual(before);
 });
 it('refuses a release manifest signed by another key without moving the pointer', async () => {
   const trusted = signingKey();
@@ -1017,9 +1047,9 @@ it('uses the dev release index, records its source, and makes no registry calls'
   await mkdir(directory);
   await writeFile(join(directory, 'cli.tgz'), tarballs.get(latest)!);
   const manifest = Buffer.from(JSON.stringify(releaseManifest(latest)));
-  await writeFile(join(directory, 'release-manifest.json'), manifest);
+  await writeFile(join(directory, 'release-packages.json'), manifest);
   await writeFile(
-    join(directory, 'release-manifest.json.minisig'),
+    join(directory, 'release-packages.json.minisig'),
     pinnedSigningKey.sign(manifest)
   );
   await writeFile(

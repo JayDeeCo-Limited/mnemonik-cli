@@ -4,7 +4,7 @@ import { type HookTraceEnd, type HookTraceInput, type HookTraceStart } from '@mn
  * dispatcher and traces as `copilot`; it is not a launch host, so this list is
  * the reader's own.
  */
-export declare const tracedHosts: readonly ['claude-code', 'codex', 'cursor', 'copilot'];
+export declare const tracedHosts: readonly ['claude-code', 'codex', 'cursor', 'antigravity', 'copilot'];
 export type TracedHost = (typeof tracedHosts)[number];
 export declare const tracedHostLabels: Record<TracedHost, string>;
 /** A run with no `end` this long after it started is not running, whatever its pid says. */

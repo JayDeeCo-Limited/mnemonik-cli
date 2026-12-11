@@ -1,6 +1,6 @@
 {
   "name": "@mnemonik/shared",
-  "version": "8.5.3",
+  "version": "8.7.0",
   "description": "Shared constants and utilities for Mnemonik packages",
   "repository": {
     "type": "git",

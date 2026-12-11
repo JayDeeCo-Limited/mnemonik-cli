@@ -1,5 +1,5 @@
 import { type WindowsBinary } from './hostBinary.js';
-export type HostName = 'claude-code' | 'codex' | 'cursor' | 'grok' | 'vscode-copilot';
+export type HostName = 'claude-code' | 'codex' | 'cursor' | 'grok' | 'vscode-copilot' | 'antigravity';
 export interface Target {
     component: 'hooks' | 'mcp';
     scope: 'user' | 'project';
@@ -124,6 +124,8 @@ export declare function createFileHostAdapter(deps: AdapterDependencies, host: {
         format: 'json' | 'toml';
         type?: 'http';
         headerKey?: 'headers' | 'http_headers';
+        /** The JSON key that holds the server URL (Antigravity reads `serverUrl`). */
+        urlKey?: 'url' | 'serverUrl';
     };
     nativeConnect?: boolean;
     nativeListing?: boolean;

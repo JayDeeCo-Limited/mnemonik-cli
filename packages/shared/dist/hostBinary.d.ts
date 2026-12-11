@@ -5,7 +5,7 @@ export interface WindowsBinary {
     productVersion?: boolean;
 }
 /** Native locations shared by preflight discovery and verified host adapters. */
-export declare function hostBinaryDescriptor(host: 'claude-code' | 'codex' | 'cursor', deps?: Pick<AdapterDependencies, 'env' | 'platform'>): {
+export declare function hostBinaryDescriptor(host: 'claude-code' | 'codex' | 'cursor' | 'antigravity', deps?: Pick<AdapterDependencies, 'env' | 'platform'>): {
     binary: string;
     windowsBinary: WindowsBinary;
     desktopPaths?: string[];

@@ -135,7 +135,7 @@ it('installs hooks and MCP declarations for three editors without launching or l
     'Cursor Desktop   open Cursor Settings, Customize, MCPs, then Authenticate'
   );
   const targets = (await readOwnership(fixture.deps.stateDir)).targets;
-  expect(targets).toHaveLength(6);
+  expect(targets).toHaveLength(hostOrder.length * 2);
   const declarations = await Promise.all(
     targets
       .filter((target) => target.component === 'mcp')

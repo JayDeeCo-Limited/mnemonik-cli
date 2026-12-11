@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { MUTATION_KINDS, bytesAt, digest, type JournalData } from '../../src/install/journal.js';
+import { hostOrder } from '../../src/install/adapters.js';
 import { makeSweepFixture, type SweepFixture } from '../fixtures/sweep.js';
 
 const fixtures: SweepFixture[] = [];
@@ -108,7 +109,9 @@ describe('interruption after every install mutation boundary', () => {
       expect(new Set(complete.targets.map((target) => target.path)).size).toBe(
         complete.targets.length
       );
-      expect(complete.targets.filter((target) => target.kind === 'host')).toHaveLength(3);
+      expect(complete.targets.filter((target) => target.kind === 'host')).toHaveLength(
+        hostOrder.length
+      );
       await assertJournalMatchesDisk(resumed, complete);
 
       const rolledBack = await fixture();

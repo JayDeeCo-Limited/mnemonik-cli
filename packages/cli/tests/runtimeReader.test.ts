@@ -535,7 +535,7 @@ it('bounds host audits through runHosts and the packed adapter import', async ()
     vi.doUnmock('@mnemonik/local-setup');
     await rm(packed.root, { recursive: true, force: true });
   }
-}, 120_000);
+}, 240_000);
 
 it.each(['1', 'misses'])(
   'emits opt-in audit decisions without file contents (%s)',

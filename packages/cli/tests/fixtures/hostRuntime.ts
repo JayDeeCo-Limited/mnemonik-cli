@@ -21,6 +21,7 @@ export const FIXTURE_HOST_VERSIONS = {
   claude: '1.0.100 (Claude Code)',
   codex: 'codex-cli 0.145.0',
   cursor: '3.20.17',
+  agy: '1.5.28',
 } as const;
 export async function packedHosts() {
   const root = await mkdtemp(join(tmpdir(), 'host-packs-'));
@@ -234,7 +235,11 @@ export async function hostStateFixture(sources: Record<HostArtifact, RuntimeSour
     setGrantAccount(value: string) {
       account = value;
     },
-    async hostOutput(binary: 'claude' | 'codex' | 'cursor', version: string, connected = true) {
+    async hostOutput(
+      binary: 'claude' | 'codex' | 'cursor' | 'agy',
+      version: string,
+      connected = true
+    ) {
       await writeFile(
         join(fixture.bin, binary),
         `#!/bin/sh\nif [ "$1" = "--version" ]; then echo ${JSON.stringify(version)}; else echo ${JSON.stringify(`mnemonik: ${connected ? 'Connected' : 'Not connected'}`)}; fi\n`,

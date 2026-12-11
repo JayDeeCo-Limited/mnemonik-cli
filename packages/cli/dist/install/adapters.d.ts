@@ -1,13 +1,14 @@
 import type { Verified } from '../runtime/store.js';
 import type { AdapterDependencies, AdapterWriter, Grant, HostAdapter, HostName, HostPlan, Inspection } from '@mnemonik/shared';
 export type { AdapterDependencies, AdapterWriter, FileChange, Grant, HostAdapter, HostName, HostPlan, Inspection, Target, } from '@mnemonik/shared';
-export declare const launchHosts: readonly ['claude-code', 'codex', 'cursor'];
+export declare const launchHosts: readonly ['claude-code', 'codex', 'cursor', 'antigravity'];
 export type LaunchHost = (typeof launchHosts)[number];
-export declare const hostOrder: readonly ["claude-code", "codex", "cursor"];
+export declare const hostOrder: readonly ["claude-code", "codex", "cursor", "antigravity"];
 export declare const launchHostLabels: {
     readonly 'claude-code': 'Claude Code';
     readonly codex: 'Codex';
     readonly cursor: 'Cursor';
+    readonly antigravity: 'Antigravity';
 };
 export type HostPackageImports = {
     [H in LaunchHost]: (runtime: Verified) => Promise<{

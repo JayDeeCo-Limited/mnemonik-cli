@@ -60,6 +60,7 @@ export declare const HOST_HOOK_TIMEOUT_MS: {
     readonly codex: 5000;
     readonly grok: 5000;
     readonly cursor: 30000;
+    readonly antigravity: 10000;
 };
 export type HookHost = keyof typeof HOST_HOOK_TIMEOUT_MS;
 /**

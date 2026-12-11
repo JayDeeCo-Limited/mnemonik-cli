@@ -1623,6 +1623,9 @@ async function storedAuthorizations(
     'claude-code': () => claudeCodeStoredAuthorization({ home, ...deps.claudeCodeStore }),
     codex: () => codexStoredAuthorization({ home, ...deps.codexStore }),
     cursor: () => cursorStoredAuthorization({ home, ...deps.cursorStore }),
+    // Antigravity keeps its MCP sign-in in its own token store, which no reader
+    // here understands yet; the server's record answers for it.
+    antigravity: async () => undefined,
   };
   return new Map(
     await Promise.all(
@@ -2527,7 +2530,7 @@ export async function runCli(args: string[], deps: CliDependencies = {}): Promis
         output,
         parsed,
         { reason: 'invalid_value', path: ['hooks', 'log'], detail: String(host) },
-        `Unknown coding tool: ${String(host)}. Use claude-code, codex, cursor or copilot.`
+        `Unknown coding tool: ${String(host)}. Use claude-code, codex, cursor, antigravity or copilot.`
       );
     const lastFlag = parsed.flags.get('last');
     const last = lastFlag === undefined ? 20 : Number(lastFlag);

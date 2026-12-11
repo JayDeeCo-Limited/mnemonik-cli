@@ -76,6 +76,7 @@ const editorFiles = [
   ['claude-code', 'Claude Code', '.claude/settings.json', '.claude.json'],
   ['codex', 'Codex', '.codex/hooks.json', '.codex/config.toml'],
   ['cursor', 'Cursor', '.cursor/hooks.json', '.cursor/mcp.json'],
+  ['antigravity', 'Antigravity', '.gemini/config/hooks.json', '.gemini/config/mcp_config.json'],
 ] as const;
 
 const object = (value: unknown): value is Record<string, unknown> =>
@@ -185,6 +186,7 @@ export const mcpTurnOnAction: Record<(typeof editorFiles)[number][0], string> = 
   'claude-code': 'In Claude Code, type /mcp, choose mnemonik, then turn it on.',
   codex: 'Open ~/.codex/config.toml, find mnemonik and set enabled = true.',
   cursor: 'Open Cursor Settings, Customize, MCPs, then turn on mnemonik.',
+  antigravity: 'In Antigravity, type /mcp, choose mnemonik, then turn it on.',
 };
 
 /** What a person does about a settings file the coding tool cannot read. */

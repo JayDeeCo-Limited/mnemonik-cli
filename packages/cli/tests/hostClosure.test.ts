@@ -43,7 +43,8 @@ describe('release-pinned host closures', () => {
   let fixture: Awaited<ReturnType<typeof packedHosts>>;
   beforeAll(async () => {
     fixture = await packedHosts();
-  }, 30_000);
+    // Packing every host's closure; the same bound as the other packing suites.
+  }, 120_000);
   afterAll(async () => {
     if (fixture) await rm(fixture.root, { recursive: true, force: true });
   });
@@ -70,6 +71,7 @@ describe('release-pinned host closures', () => {
         'claude-code-hooks',
         'codex-hooks',
         'cursor-hooks',
+        'antigravity-hooks',
       ])
         await cp(join(repo, 'packages', name), join(scratch, 'packages', name), {
           recursive: true,
@@ -147,10 +149,20 @@ describe('release-pinned host closures', () => {
       ],
       codex: [],
       cursor: [],
+      antigravity: [],
     };
     expectedNames.codex = ['@mnemonik/codex-hooks', ...expectedNames['claude-code']!.slice(1)];
     expectedNames.cursor = ['@mnemonik/cursor-hooks', ...expectedNames['claude-code']!.slice(1)];
-    expect(Object.keys(cli.mnemonik.hosts)).toEqual(['claude-code', 'codex', 'cursor']);
+    expectedNames.antigravity = [
+      '@mnemonik/antigravity-hooks',
+      ...expectedNames['claude-code']!.slice(1),
+    ];
+    expect(Object.keys(cli.mnemonik.hosts)).toEqual([
+      'claude-code',
+      'codex',
+      'cursor',
+      'antigravity',
+    ]);
     for (const [host, pin] of Object.entries(cli.mnemonik.hosts) as Array<
       [HostArtifact, HostPackagePin]
     >) {
@@ -336,6 +348,7 @@ describe('release-pinned host closures', () => {
         '@mnemonik/claude-code-hooks',
         '@mnemonik/codex-hooks',
         '@mnemonik/cursor-hooks',
+        '@mnemonik/antigravity-hooks',
       ].map((name) => [name, { version: '1.2.3', integrity: 'sha512-Zml4dHVyZQ==' }])
     );
     const manifest = Buffer.from(
@@ -348,8 +361,8 @@ describe('release-pinned host closures', () => {
         pin,
         async (input, init) => {
           const address = String(input);
-          if (address.endsWith('/release-manifest.json')) return new Response(manifest);
-          if (address.endsWith('/release-manifest.json.minisig'))
+          if (address.endsWith('/release-packages.json')) return new Response(manifest);
+          if (address.endsWith('/release-packages.json.minisig'))
             return new Response(key.sign(manifest));
           return fixture.fetcher(input, init);
         },

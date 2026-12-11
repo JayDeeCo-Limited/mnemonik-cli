@@ -353,7 +353,10 @@ export function createFileHostAdapter(deps, host) {
                         Array.isArray(config.mcpServers))))
                 throw new Error('invalid_mcp_config');
             const servers = config.mcpServers ?? {};
-            const expected = { ...(host.mcp.type ? { type: host.mcp.type } : {}), url };
+            const expected = {
+                ...(host.mcp.type ? { type: host.mcp.type } : {}),
+                [host.mcp.urlKey ?? 'url']: url,
+            };
             const current = servers.mnemonik;
             const connected = !!current &&
                 typeof current === 'object' &&

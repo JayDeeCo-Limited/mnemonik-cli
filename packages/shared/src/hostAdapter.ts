@@ -11,7 +11,8 @@ import { isAbsolute } from 'node:path';
 import { isDeepStrictEqual, promisify, stripVTControlCharacters } from 'node:util';
 import { parse as parseToml, TomlError } from 'smol-toml';
 
-export type HostName = 'claude-code' | 'codex' | 'cursor' | 'grok' | 'vscode-copilot';
+export type HostName =
+  'claude-code' | 'codex' | 'cursor' | 'grok' | 'vscode-copilot' | 'antigravity';
 export interface Target {
   component: 'hooks' | 'mcp';
   scope: 'user' | 'project';
@@ -403,6 +404,8 @@ export function createFileHostAdapter(
       format: 'json' | 'toml';
       type?: 'http';
       headerKey?: 'headers' | 'http_headers';
+      /** The JSON key that holds the server URL (Antigravity reads `serverUrl`). */
+      urlKey?: 'url' | 'serverUrl';
     };
     nativeConnect?: boolean;
     nativeListing?: boolean;
@@ -523,7 +526,10 @@ export function createFileHostAdapter(
       )
         throw new Error('invalid_mcp_config');
       const servers = config.mcpServers ?? {};
-      const expected = { ...(host.mcp.type ? { type: host.mcp.type } : {}), url };
+      const expected = {
+        ...(host.mcp.type ? { type: host.mcp.type } : {}),
+        [host.mcp.urlKey ?? 'url']: url,
+      };
       const current = servers.mnemonik;
       const connected =
         !!current &&

@@ -52,6 +52,9 @@ export function editorAuthorizationRows(hosts = []) {
         ...(selected.has('cursor')
             ? ['Cursor Desktop   open Cursor Settings, Customize, MCPs, then Authenticate']
             : []),
+        ...(selected.has('antigravity')
+            ? ['Antigravity      type /mcp, choose mnemonik, then sign in']
+            : []),
     ];
 }
 function editorAuthorizationLines(hosts = []) {

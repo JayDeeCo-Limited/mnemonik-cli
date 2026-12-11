@@ -21,5 +21,5 @@ export type CodingToolSignIn = {
     kind: 'in_tool';
     step: string;
 };
-export declare const CODING_TOOL_SIGN_IN: Readonly<Record<'claude-code' | 'codex' | 'cursor', CodingToolSignIn>>;
+export declare const CODING_TOOL_SIGN_IN: Readonly<Record<'claude-code' | 'codex' | 'cursor' | 'antigravity', CodingToolSignIn>>;
 //# sourceMappingURL=grantHost.d.ts.map
