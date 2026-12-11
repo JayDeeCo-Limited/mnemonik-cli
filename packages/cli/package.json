@@ -1,6 +1,6 @@
 {
   "name": "@mnemonik/cli",
-  "version": "0.1.280",
+  "version": "0.1.281",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/JayDeeCo-Limited/mnemonik-cli.git"
@@ -44,12 +44,12 @@
     "hosts": {
       "claude-code": {
         "package": "@mnemonik/claude-code-hooks",
-        "version": "0.9.458",
+        "version": "0.9.459",
         "closure": [
           {
             "name": "@mnemonik/claude-code-hooks",
-            "version": "0.9.458",
-            "integrity": "sha512-EN8lbs9XPYqginrLReztKv0I45d8Z7LYUoXzqKPmcAkGGnN2xhxs2LLCaXbXnIHpGaEd4XE/u0Xxr1hBDOcAww=="
+            "version": "0.9.459",
+            "integrity": "sha512-UnqSlpRc3RZfaw2yIEvsFGB0cQiOwX6/scUeVitxXrfxRZKvXwrz6MfJqftwoiNjco6oQXRdW4Fk7vS8Czw4iA=="
           },
           {
             "name": "@mnemonik/credentials",
@@ -275,12 +275,12 @@
       },
       "codex": {
         "package": "@mnemonik/codex-hooks",
-        "version": "0.8.426",
+        "version": "0.8.427",
         "closure": [
           {
             "name": "@mnemonik/codex-hooks",
-            "version": "0.8.426",
-            "integrity": "sha512-5v+4TXlChzF0AVXGgI04Zwu7wdP5lpH7BiYQamK4hwbTAfd9WOVXB/3jptRNEBbeD8pxrEPfLtMAQxypoDyVnQ=="
+            "version": "0.8.427",
+            "integrity": "sha512-7pWsAZ4dK0+sKM8g72QFpPzZa5FlnEn+yo8SuVSBFt7SsMvN9JYog2hpJgdqFX3+LhGvS3l+13KZ/xUTOmknaA=="
           },
           {
             "name": "@mnemonik/credentials",
@@ -506,12 +506,12 @@
       },
       "cursor": {
         "package": "@mnemonik/cursor-hooks",
-        "version": "0.7.413",
+        "version": "0.7.414",
         "closure": [
           {
             "name": "@mnemonik/cursor-hooks",
-            "version": "0.7.413",
-            "integrity": "sha512-mOnNGwHUDCaahak1Tn8GQ27adzRqtKvl9gaiIxhHPOsq7dCDg0pP5xm5jBC0HLhZUjBVTj/Xg/J+OCA8w+Z0vw=="
+            "version": "0.7.414",
+            "integrity": "sha512-iFr/y+E0a5zdYFV4cJjhplk1ZfRl59HlqzlNgvD4xjdZhM7BA50+66uDzgMyiXK37bikXjT60QhBeGiSm/jE4g=="
           },
           {
             "name": "@mnemonik/credentials",
@@ -737,12 +737,12 @@
       },
       "antigravity": {
         "package": "@mnemonik/antigravity-hooks",
-        "version": "0.1.2",
+        "version": "0.1.3",
         "closure": [
           {
             "name": "@mnemonik/antigravity-hooks",
-            "version": "0.1.2",
-            "integrity": "sha512-Y9wBbHb5WDHmDL6jMcaQZz0BCj+XOEtvSmBmaEbbE1SGNBJA1C6BxgkeAisroA1/m7lzAFeaiFGcH0gZkgbuQQ=="
+            "version": "0.1.3",
+            "integrity": "sha512-DbcUrARbrUER84bymM0iDctc22A/vM88VUuf+SZElxesIWcmRqD1178cn/c+mA9B3wnhT9YcjYXDiFmR3LNo7g=="
           },
           {
             "name": "@mnemonik/credentials",
