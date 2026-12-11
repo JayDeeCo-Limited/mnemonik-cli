@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "version": "8.7.1",
+  "version": "8.7.2",
   "packages": {
     "@mnemonik/cli": {
-      "version": "8.7.1",
-      "integrity": "sha512-IQIZw4DjIgeqmH/OuzX9+l/K4BwJMjhKEmVmrrdJ/sXh0GSTpYLMYg5b78eZCvHrZMipgLPgg0m/KN6BAjShGw=="
+      "version": "8.7.2",
+      "integrity": "sha512-6VJC3IKtRjoUhqw7JVjciG4qhJ485RCNKudh8FrWd5QpfckmrP9uXQEjNajkkCWFahTHl7j0gfUhO1XRjhtaCA=="
     },
     "@mnemonik/claude-code-hooks": {
-      "version": "0.9.457",
-      "integrity": "sha512-kjAp9dpYDNJsY0iFTNeR59gy499i0iziKoKQgGj4jOnEOJIvWsUt3345ZYdUm0bpNO8rspeTPg25CpQ/fIyX/w=="
+      "version": "0.9.458",
+      "integrity": "sha512-EN8lbs9XPYqginrLReztKv0I45d8Z7LYUoXzqKPmcAkGGnN2xhxs2LLCaXbXnIHpGaEd4XE/u0Xxr1hBDOcAww=="
     },
     "@mnemonik/codex-hooks": {
       "version": "0.8.426",

@@ -1,6 +1,6 @@
 {
   "name": "@mnemonik/cli",
-  "version": "0.1.279",
+  "version": "0.1.280",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/JayDeeCo-Limited/mnemonik-cli.git"
@@ -44,12 +44,12 @@
     "hosts": {
       "claude-code": {
         "package": "@mnemonik/claude-code-hooks",
-        "version": "0.9.457",
+        "version": "0.9.458",
         "closure": [
           {
             "name": "@mnemonik/claude-code-hooks",
-            "version": "0.9.457",
-            "integrity": "sha512-kjAp9dpYDNJsY0iFTNeR59gy499i0iziKoKQgGj4jOnEOJIvWsUt3345ZYdUm0bpNO8rspeTPg25CpQ/fIyX/w=="
+            "version": "0.9.458",
+            "integrity": "sha512-EN8lbs9XPYqginrLReztKv0I45d8Z7LYUoXzqKPmcAkGGnN2xhxs2LLCaXbXnIHpGaEd4XE/u0Xxr1hBDOcAww=="
           },
           {
             "name": "@mnemonik/credentials",
