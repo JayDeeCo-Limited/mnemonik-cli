@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "version": "8.8.0",
+  "version": "8.9.0",
   "packages": {
     "@mnemonik/cli": {
-      "version": "8.8.0",
-      "integrity": "sha512-stnZ0HyS5pEzVtxLXhlb2SVlswl1NEE6JbblmbOT+3DG3XCIdCFsXS1WsPfStP29rYifwTEiUpF/5sHfKATO1w=="
+      "version": "8.9.0",
+      "integrity": "sha512-9FHQpIUx+GRWgV5attsBf+pXyB42G/m9h4P8zzRUgnVDSxyTZZ9IDRzIfeE9DcpFmYJ307mc0iDA8GMqAGkvnw=="
     },
     "@mnemonik/claude-code-hooks": {
       "version": "0.9.459",
