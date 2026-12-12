@@ -110,7 +110,7 @@ export async function joinedInstall(flags, deps, output, authorize, management) 
         for (const flag of required)
             if (!flags.has(flag))
                 return missingConsent(output, json, flag, 'install', flag === 'hosts'
-                    ? (await detectEditors(deps.home ?? homedir(), deps.cwd ?? process.cwd(), deps.preflight?.pathExists)).map(({ host }) => ({ value: host, label: labels[host] }))
+                    ? (await detectEditors(deps.home ?? homedir(), deps.cwd ?? process.cwd(), deps.preflight?.pathExists, deps.preflight?.env)).map(({ host }) => ({ value: host, label: labels[host] }))
                     : []);
     }
     const home = deps.home ?? homedir();

@@ -44,7 +44,7 @@ export interface PreflightDependencies {
 }
 export declare function nodeVersionHelp(version: string, platform: NodeJS.Platform): [string, string];
 /** The launch editors present on this machine, by their files alone. */
-export declare function detectEditors(home: string, root: string, pathExists?: (path: string) => Promise<boolean>): Promise<Array<{
+export declare function detectEditors(home: string, root: string, pathExists?: (path: string) => Promise<boolean>, env?: NodeJS.ProcessEnv): Promise<Array<{
     host: (typeof launchHosts)[number];
     path: string;
 }>>;

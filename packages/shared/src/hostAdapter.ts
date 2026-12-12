@@ -11,8 +11,7 @@ import { isAbsolute } from 'node:path';
 import { isDeepStrictEqual, promisify, stripVTControlCharacters } from 'node:util';
 import { parse as parseToml, TomlError } from 'smol-toml';
 
-export type HostName =
-  'claude-code' | 'codex' | 'cursor' | 'grok' | 'vscode-copilot' | 'antigravity';
+export type HostName = 'claude-code' | 'codex' | 'cursor' | 'antigravity';
 export interface Target {
   component: 'hooks' | 'mcp';
   scope: 'user' | 'project';
@@ -526,15 +525,31 @@ export function createFileHostAdapter(
       )
         throw new Error('invalid_mcp_config');
       const servers = config.mcpServers ?? {};
+      const current = servers.mnemonik;
+      // Antigravity accepts either spelling. Keep the one the user chose
+      // and never create a second transport alongside an existing one.
+      const alias =
+        host.mcp.urlKey === 'serverUrl' &&
+        current &&
+        typeof current === 'object' &&
+        Object.hasOwn(current, 'url') &&
+        !Object.hasOwn(current, 'serverUrl');
       const expected = {
         ...(host.mcp.type ? { type: host.mcp.type } : {}),
-        [host.mcp.urlKey ?? 'url']: url,
+        [alias ? 'url' : (host.mcp.urlKey ?? 'url')]: url,
       };
-      const current = servers.mnemonik;
+      const conflictingTransport =
+        current &&
+        typeof current === 'object' &&
+        (Object.hasOwn(current, 'command') ||
+          (host.mcp.urlKey === 'serverUrl' &&
+            Object.hasOwn(current, 'serverUrl') &&
+            Object.hasOwn(current, 'url')));
       const connected =
         !!current &&
         typeof current === 'object' &&
         !Array.isArray(current) &&
+        !conflictingTransport &&
         Object.entries(expected).every(([key, value]) => current[key] === value);
       const currentHeaders =
         connected &&
@@ -550,7 +565,11 @@ export function createFileHostAdapter(
           : !Object.hasOwn(currentHeaders, 'x-mnemonik-installation-id'));
       if (install === undefined) return exact ? [{ path: file, content: Buffer.from(raw) }] : [];
       if (!install && !Object.hasOwn(servers, 'mnemonik')) return [];
-      if (Object.hasOwn(servers, 'mnemonik') && !connected && !ownedTarget)
+      if (
+        Object.hasOwn(servers, 'mnemonik') &&
+        !connected &&
+        (!ownedTarget || conflictingTransport)
+      )
         throw new Error('mcp_name_conflict');
       if (install) {
         const next = {
@@ -618,7 +637,13 @@ export function createFileHostAdapter(
     target.component === 'mcp' ? mcp(target, install) : host.changes(target, install);
   const inspect = async (input?: Target): Promise<Inspection> => {
     const target = targetFor(input);
-    const other: Target = { ...target, scope: target.scope === 'user' ? 'project' : 'user' };
+    // Migration must find even a partial registration or an older credential
+    // family in the alternate scope, while verification checks the active family.
+    const other: Target = {
+      ...target,
+      credentialFamily: '',
+      scope: target.scope === 'user' ? 'project' : 'user',
+    };
     const otherScopes: NonNullable<Inspection['otherScopes']> = [];
     if (
       (other.scope === 'user' || other.projectRoot) &&

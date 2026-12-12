@@ -1,4 +1,4 @@
-import { type ProjectIdentityFile } from './projectIdentityFile.js';
+import { readIdentityFile, type ProjectIdentityFile } from './projectIdentityFile.js';
 export interface RepositoryBoundary {
     path: string;
     kind: 'directory' | 'file';
@@ -42,6 +42,11 @@ export type ProjectIdentityResolution = (ResolvedBase & {
     detail: string;
 };
 export declare function resolveRepositoryRoot(cwd: string): Promise<RepositoryRootResult>;
+type FoundIdentity = {
+    root: string;
+    result: Awaited<ReturnType<typeof readIdentityFile>>;
+};
+export declare function nearestProjectFile(cwd: string): Promise<FoundIdentity | undefined>;
 /**
  * The project a working folder belongs to: the nearest `.mnemonik.json` above
  * it. Git repositories are not project boundaries; a clone, submodule,

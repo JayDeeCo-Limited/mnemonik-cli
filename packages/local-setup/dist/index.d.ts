@@ -1,4 +1,4 @@
-import { resolveProjectIdentity } from '@mnemonik/shared';
+import type { resolveProjectIdentity } from '@mnemonik/shared';
 import { type Evidence, type SetupTransport, type EnsureOptions, type SetupResult, type SetupCancelled, type Owner } from './contracts.js';
 import { type Fault } from './storage.js';
 export * from './contracts.js';

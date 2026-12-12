@@ -229,6 +229,17 @@ async function nearestIdentity(start) {
         directory = parent;
     }
 }
+// A hook needs the identity and root only. Full repository diagnostics
+// require several Git processes and are reserved for callers that use them.
+export async function nearestProjectFile(cwd) {
+    return nearestCanonicalProjectFile(await canonicalPath(cwd));
+}
+async function nearestCanonicalProjectFile(canonicalStart) {
+    const found = await nearestIdentity(canonicalStart);
+    return found && 'worktreeTop' in found
+        ? readPlainIdentity(await mainCheckout(found.worktreeTop, found.commonDir))
+        : found;
+}
 /**
  * The project a working folder belongs to: the nearest `.mnemonik.json` above
  * it. Git repositories are not project boundaries; a clone, submodule,
@@ -244,10 +255,7 @@ export async function resolveNearestProjectIdentity(cwd) {
     const resolved = await resolveRepositoryRoot(start);
     const repository = resolved.kind === 'git_unavailable' ? { kind: 'plain', root: start } : resolved;
     const nested = repository.kind === 'git' ? repository.nested : [];
-    let found = await nearestIdentity(start);
-    if (found && 'worktreeTop' in found) {
-        found = await readPlainIdentity(await mainCheckout(found.worktreeTop, found.commonDir));
-    }
+    const found = await nearestCanonicalProjectFile(start);
     if (found) {
         return shapedIdentity(found, await projectFolderRepository(found.root, repository), nested);
     }

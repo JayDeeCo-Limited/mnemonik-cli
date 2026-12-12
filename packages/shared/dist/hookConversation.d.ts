@@ -47,7 +47,7 @@ export declare class HookConversation {
     private forget;
     /**
      * Adopts the conversation an authenticated explicit-bootstrap tool result
-     * names (Grok learns its handle this way; every host calls it after the
+     * names (every host calls it after the
      * agent's own session_bootstrap).
      *
      * A result naming another conversation than the one held replaces it. That

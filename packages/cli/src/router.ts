@@ -2530,7 +2530,7 @@ export async function runCli(args: string[], deps: CliDependencies = {}): Promis
         output,
         parsed,
         { reason: 'invalid_value', path: ['hooks', 'log'], detail: String(host) },
-        `Unknown coding tool: ${String(host)}. Use claude-code, codex, cursor, antigravity or copilot.`
+        `Unknown coding tool: ${String(host)}. Use claude-code, codex, cursor or antigravity.`
       );
     const lastFlag = parsed.flags.get('last');
     const last = lastFlag === undefined ? 20 : Number(lastFlag);

@@ -1,7 +1,11 @@
 import { protectWindowsDirectory, type Execute } from './runtimeSigners.js';
 import { stderr, stdin } from 'node:process';
 import { HOOK_STDIN_TIMEOUT_MS } from './hookTimeouts.js';
-import { resolveNearestProjectIdentity, type ProjectIdentityResolution } from './repositoryRoot.js';
+import {
+  nearestProjectFile,
+  resolveNearestProjectIdentity,
+  type ProjectIdentityResolution,
+} from './repositoryRoot.js';
 import { noteHookTraceProject } from './hookTrace.js';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -25,9 +29,8 @@ export interface ProjectIdentity {
 /**
  * One resolution per directory per process. A hook process serves one event,
  * and its handlers resolve the same cwd several times in sequence (each
- * request builder, each gate report); every resolution runs `git rev-parse`
- * with a 2 s timeout, so on a slow or hung git the repeats alone could pass
- * the host's 5 s hook timeout. Only hook runtimes call this (short-lived
+ * request builder, each gate report). Only linked worktrees need Git
+ * to locate the main checkout. Only hook runtimes call this (short-lived
  * processes); project setup clears it after it writes an identity.
  */
 const identityCache = new Map<string, Promise<ProjectIdentity | null>>();
@@ -42,12 +45,12 @@ export async function findProjectIdentity(startCwd: string): Promise<ProjectIden
   const key = startCwd;
   let pending = identityCache.get(key);
   if (!pending) {
-    pending = findProjectIdentityDetailed(startCwd).then((result) =>
-      result.kind === 'ok'
+    pending = nearestProjectFile(startCwd).then((found) =>
+      found?.result.kind === 'ok'
         ? {
-            projectId: result.identity.projectId,
-            projectName: result.identity.projectName,
-            projectRoot: result.root,
+            projectId: found.result.identity.projectId,
+            projectName: found.result.identity.projectName,
+            projectRoot: found.root,
           }
         : null
     );
@@ -92,7 +95,7 @@ export const HOOK_STDIN_MAX_BYTES = 1_048_576;
  * other payload (a partial one fails to parse and the hook fails open).
  * Resolves null past `maxBytes` or on a stream error. After the timeout or
  * the cap the stream is destroyed, so an unclosed pipe no longer holds the
- * process open (Grok's hook returns without calling exit).
+ * process open.
  */
 export function readHookStdin(
   options: {
@@ -154,7 +157,7 @@ export function validHookSessionId(value: unknown): value is string {
 }
 
 export interface HookBindingInput {
-  host: 'claude_code' | 'cursor' | 'grok';
+  host: 'claude_code' | 'cursor';
   hostSessionId: string;
   cwd: string;
   server: string;

@@ -44,8 +44,8 @@ export const POST_TOOL_TIMEOUT_MS = 1500;
  */
 export const MCP_PRECHECK_TIMEOUT_MS = 1000;
 /**
- * PreCompact snapshot POST budget (Claude Code and Cursor; Grok keeps a pinned
- * copy). Independent of FETCH_TIMEOUT_MS: the snapshot is the one hook call
+ * PreCompact snapshot POST budget (Claude Code and Cursor)
+ * Independent of FETCH_TIMEOUT_MS: the snapshot is the one hook call
  * whose server work is a write the compaction depends on.
  */
 export const PRECOMPACT_TIMEOUT_MS = 4000;
@@ -57,9 +57,7 @@ export const PRECOMPACT_TIMEOUT_MS = 4000;
  */
 export const HOST_HOOK_TIMEOUT_MS = {
     claude_code: 5000,
-    copilot: 5000,
     codex: 5000,
-    grok: 5000,
     cursor: 30_000,
     // Antigravity runs every hook before each model call (PreInvocation); its
     // default is 30 s. Ten seconds leaves the hedged fetch and the edit report

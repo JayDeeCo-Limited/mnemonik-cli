@@ -193,7 +193,8 @@ export async function joinedInstall(
                 await detectEditors(
                   deps.home ?? homedir(),
                   deps.cwd ?? process.cwd(),
-                  deps.preflight?.pathExists
+                  deps.preflight?.pathExists,
+                  deps.preflight?.env
                 )
               ).map(({ host }) => ({ value: host, label: labels[host] }))
             : []

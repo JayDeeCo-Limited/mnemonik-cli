@@ -675,7 +675,7 @@ Usage: mnemonik hooks log [options]
 
 Options
   --host <tool>               One coding tool only: claude-code, codex, cursor,
-                              antigravity, copilot.
+                              antigravity.
   --last <n>                  How many runs to show. Default: 20.
   --follow                    Keep watching and show each run as it ends.
                               Press Ctrl-C to stop.

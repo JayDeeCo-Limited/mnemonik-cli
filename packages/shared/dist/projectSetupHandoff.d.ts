@@ -17,7 +17,7 @@ export declare const PROJECT_ENSURE_TIMEOUT_MS = 30000;
 export declare function handoffProjectSetup(input: {
     response: unknown;
     cwd: string | undefined;
-    host: 'claude_code' | 'cursor' | 'grok';
+    host: 'claude_code' | 'cursor';
     hostSessionId: string;
     stateFile: string;
     stateDir: string;

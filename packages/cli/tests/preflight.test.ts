@@ -11,7 +11,7 @@ import {
   resolveRepositoryRoot,
 } from '@mnemonik/shared';
 import { runIdentityFixtureSuite } from '../../shared/test-fixtures/identity/runner.mjs';
-import { nodeVersionHelp, renderPreflight, runPreflight } from '../src/preflight.js';
+import { detectEditors, nodeVersionHelp, renderPreflight, runPreflight } from '../src/preflight.js';
 import { enableHostDiscovery } from './setup/hostDiscovery.js';
 import { Output } from '../src/output.js';
 
@@ -165,4 +165,23 @@ describe('preflight', () => {
     ]);
     expect(result).toMatchObject({ status: 'action_required', node: { supported: false } });
   });
+});
+
+it('discovers host profiles and a project-only Antigravity MCP declaration', async () => {
+  const home = join(tmpdir(), 'discovery');
+  const project = join(home, 'project');
+  const env = { CLAUDE_CONFIG_DIR: join(home, 'profile'), CODEX_HOME: join(home, 'codex') };
+  const expected = [
+    { host: 'claude-code', path: join(env.CLAUDE_CONFIG_DIR, '.claude.json') },
+    { host: 'codex', path: join(env.CODEX_HOME, 'hooks.json') },
+    { host: 'antigravity', path: join(project, '.agents', 'mcp_config.json') },
+  ];
+  expect(
+    await detectEditors(
+      home,
+      project,
+      async (path) => expected.some((row) => row.path === path),
+      env
+    )
+  ).toEqual(expected);
 });

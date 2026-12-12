@@ -17,7 +17,7 @@ const HOOK_FAMILY = '6f1a2c3d-4e5f-4a6b-8c9d-0e1f2a3b4c5d';
 const SCANNER_FAMILY = '7a2b3c4d-5e6f-4a7b-8c9d-1e2f3a4b5c6d';
 const STEP = {
   claude: 'In Claude Code, type /mcp, choose mnemonik, then Authenticate.',
-  cursor: 'In Cursor, open Cursor Settings, Customize, MCPs, then Authenticate.',
+  cursor: 'In Grok Build Desktop (Cursor), open Customize, MCPs, then Authenticate.',
 };
 
 const homes: string[] = [];

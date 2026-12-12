@@ -106,7 +106,7 @@ const RUNNING = Symbol('running');
  * with the request on stdin under PROJECT_ENSURE_TIMEOUT_MS, then writes
  * { code, killed, stdout } to argv[1] through a rename, so a reader sees a
  * whole result or none. It outlives the hook process: the host may kill the
- * hook at its timeout (5 s on Claude Code and Grok) while the ensure, which
+ * hook at its timeout (5 s on Claude Code) while the ensure, which
  * consumes a single-use setup request and writes .mnemonik.json, finishes.
  */
 const SUPERVISOR = `
@@ -355,7 +355,7 @@ export async function pendingProjectSetup(root) {
     const rootHash = hash(await realpath(root));
     const results = [];
     const uid = process.getuid?.() ?? 'user';
-    for (const host of ['credit', 'cursor', 'grok']) {
+    for (const host of ['credit', 'cursor']) {
         const directory = join(tmpdir(), `mnemonik-${host}-${uid}`);
         try {
             const stat = await lstat(directory);

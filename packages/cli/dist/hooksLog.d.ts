@@ -1,10 +1,5 @@
 import { type HookTraceEnd, type HookTraceInput, type HookTraceStart } from '@mnemonik/shared/hook-runtime';
-/**
- * Every host whose hooks write a trace. VS Code Copilot runs the Claude Code
- * dispatcher and traces as `copilot`; it is not a launch host, so this list is
- * the reader's own.
- */
-export declare const tracedHosts: readonly ['claude-code', 'codex', 'cursor', 'antigravity', 'copilot'];
+export declare const tracedHosts: readonly ["claude-code", "codex", "cursor", "antigravity"];
 export type TracedHost = (typeof tracedHosts)[number];
 export declare const tracedHostLabels: Record<TracedHost, string>;
 /** A run with no `end` this long after it started is not running, whatever its pid says. */

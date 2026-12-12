@@ -11,14 +11,9 @@ const BY_NAME = {
     codex: 'codex',
     'codex cli': 'codex',
     cursor: 'cursor',
-    grok: 'grok',
-    'grok build': 'grok',
     antigravity: 'antigravity',
     'antigravity-client': 'antigravity',
     'google antigravity': 'antigravity',
-    'github copilot': 'vscode-copilot',
-    'vs code copilot': 'vscode-copilot',
-    'vscode-copilot': 'vscode-copilot',
 };
 const BY_CLIENT_HOST = {
     'claude.ai': 'claude-code',
@@ -35,8 +30,6 @@ export const CODING_TOOL_NAMES = {
     'claude-code': 'Claude Code',
     codex: 'Codex',
     cursor: 'Cursor',
-    grok: 'Grok',
-    'vscode-copilot': 'VS Code Copilot',
     antigravity: 'Antigravity',
 };
 export const CODING_TOOL_SIGN_IN = {
@@ -47,7 +40,7 @@ export const CODING_TOOL_SIGN_IN = {
     codex: { kind: 'connect' },
     cursor: {
         kind: 'in_tool',
-        step: 'In Cursor, open Cursor Settings, Customize, MCPs, then Authenticate.',
+        step: 'In Grok Build Desktop (Cursor), open Customize, MCPs, then Authenticate.',
     },
     antigravity: {
         kind: 'in_tool',

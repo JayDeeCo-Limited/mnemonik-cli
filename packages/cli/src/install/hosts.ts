@@ -1,3 +1,4 @@
+import { parse as parseToml } from 'smol-toml';
 import { CODEX_TRUST_MESSAGE } from '../humanReason.js';
 import { apiOrigin, type ReadinessCondition } from '@mnemonik/shared';
 import type { GrantTransport } from '../auth/status.js';
@@ -128,8 +129,18 @@ function environment(selection: HostSelection, env = process.env, owned = false)
   if (owned) result.MNEMONIK_CLI_OWNED_TARGET = '1';
   if (selection.scope === 'user' && selection.profilePath) {
     if (selection.host === 'codex') result.CODEX_HOME = dirname(selection.profilePath);
+    if (selection.host === 'claude-code') {
+      const folder = dirname(selection.profilePath);
+      const standard =
+        selection.component === 'mcp' ? selection.home : join(selection.home, '.claude');
+      if (folder === standard) delete result.CLAUDE_CONFIG_DIR;
+      else result.CLAUDE_CONFIG_DIR = folder;
+    }
+    if (selection.host === 'antigravity')
+      result.GEMINI_HOME = dirname(dirname(selection.profilePath));
   }
-  for (const key of ['CODEX_HOME']) if (result[key]) result[key] = resolve(result[key]);
+  for (const key of ['CODEX_HOME', 'CLAUDE_CONFIG_DIR', 'GEMINI_HOME'])
+    if (result[key]) result[key] = resolve(result[key]);
   return result;
 }
 function packageImport(imports: HostPackageImports | undefined, host: HostArtifact) {
@@ -295,13 +306,14 @@ async function codexHooksDisabled(changes: FileChange[]): Promise<boolean> {
   const config = changes.find((change) => change.path.endsWith('config.toml'));
   const raw = config ? (await bytesAt(config.path))?.toString() : undefined;
   if (!raw) return false;
-  let features = false;
-  for (const line of raw.split(/\r?\n/)) {
-    if (/^\s*\[/.test(line))
-      features = /^\s*\[\s*(?:features|"features"|'features')\s*\]/.test(line);
-    else if (features && /^\s*(?:hooks|"hooks"|'hooks')\s*=\s*false\b/.test(line)) return true;
-  }
-  return false;
+  // Codex still accepts the legacy alias. Inspect the original TOML before
+  // the installer canonicalizes the key, including quoted table/key names.
+  const features = parseToml(raw).features;
+  if (!features || typeof features !== 'object' || Array.isArray(features)) return false;
+  return (
+    ('hooks' in features && features.hooks === false) ||
+    ('codex_hooks' in features && features.codex_hooks === false)
+  );
 }
 
 async function removeUnusedRuntimePointers(

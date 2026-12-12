@@ -121,7 +121,7 @@ describe('the MCP line, for every state of every coding tool', () => {
     {
       tool: 'Cursor',
       host: 'cursor',
-      step: 'In Cursor, open Cursor Settings, Customize, MCPs, then Authenticate.',
+      step: 'In Grok Build Desktop (Cursor), open Customize, MCPs, then Authenticate.',
     },
   ];
   for (const { tool, host, step } of tools)
@@ -205,7 +205,7 @@ describe('the MCP line, for every state of every coding tool', () => {
         stored('unreadable', 'custom_folder')
       )
     ).toBe(
-      "Claude Code MCP: Mnemonik lists it as authorized. Claude Code's copy on this computer could not be checked because CLAUDE_CONFIG_DIR keeps Claude Code's files in a folder Mnemonik does not read."
+      "Claude Code MCP: Mnemonik lists it as authorized. Claude Code's copy on this computer could not be checked because Claude Code uses a custom credential folder Mnemonik does not read."
     );
     expect(
       line(

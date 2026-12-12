@@ -7,17 +7,9 @@ import { open, readFile } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { hookTraceFile, } from '@mnemonik/shared/hook-runtime';
 import { relativeTime } from './auth/status.js';
-import { launchHostLabels } from './install/adapters.js';
-/**
- * Every host whose hooks write a trace. VS Code Copilot runs the Claude Code
- * dispatcher and traces as `copilot`; it is not a launch host, so this list is
- * the reader's own.
- */
-export const tracedHosts = ['claude-code', 'codex', 'cursor', 'antigravity', 'copilot'];
-export const tracedHostLabels = {
-    ...launchHostLabels,
-    copilot: 'VS Code Copilot',
-};
+import { launchHostLabels, launchHosts } from './install/adapters.js';
+export const tracedHosts = launchHosts;
+export const tracedHostLabels = launchHostLabels;
 /** A run with no `end` this long after it started is not running, whatever its pid says. */
 export const UNFINISHED_AFTER_MS = 60_000;
 export function processAlive(pid) {

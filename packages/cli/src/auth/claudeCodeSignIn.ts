@@ -162,7 +162,10 @@ export async function claudeCodeStoredAuthorization(
   options: ClaudeCodeStoreOptions
 ): Promise<StoredAuthorization | undefined> {
   const env = options.env ?? process.env;
-  const raw = await readFile(join(options.home, '.claude.json'), 'utf8').catch(() => undefined);
+  const raw = await readFile(
+    join(env.CLAUDE_CONFIG_DIR?.trim() || options.home, '.claude.json'),
+    'utf8'
+  ).catch(() => undefined);
   const config = raw === undefined ? undefined : parse(raw);
   const declaration = object(config?.mcpServers) ? config.mcpServers.mnemonik : undefined;
   if (

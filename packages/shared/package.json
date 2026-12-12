@@ -1,6 +1,6 @@
 {
   "name": "@mnemonik/shared",
-  "version": "8.7.1",
+  "version": "8.9.2",
   "description": "Shared constants and utilities for Mnemonik packages",
   "repository": {
     "type": "git",
@@ -22,6 +22,10 @@
     "./hook-timeouts": {
       "import": "./dist/hookTimeouts.js",
       "types": "./dist/hookTimeouts.d.ts"
+    },
+    "./project-identity-file": {
+      "import": "./dist/projectIdentityFile.js",
+      "types": "./dist/projectIdentityFile.d.ts"
     },
     "./hook-runtime": {
       "import": "./dist/hookRuntime.js",

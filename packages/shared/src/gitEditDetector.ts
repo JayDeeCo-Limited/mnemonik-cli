@@ -525,7 +525,7 @@ const projectIdCache = new Map<string, string | 'none' | null>();
  * copy of the file does not count). 'none' outside any project; null when the
  * identity cannot be read, which callers treat as unknown. Read from the file
  * system without git, as `gitLocation` is, and with the Node standard library
- * only (this file is copied into grok-hooks).
+ * only.
  */
 function projectIdAt(dir: string): string | 'none' | null {
   const cached = projectIdCache.get(dir);
@@ -990,7 +990,7 @@ export function editFingerprint(path: string, cwd = ''): string | undefined {
 // can deliver it (CQ-033). Unbounded, that meant every later event re-sent
 // every pending path one by one with a 1.5 s timeout each, forever: a hung or
 // refusing server stalled each hook by ~1.5 s per pending path, past the
-// host's hook timeout (Codex and Grok kill the hook at 5 s; Cursor at 30 s,
+// host's hook timeout (Codex kills the hook at 5 s; Cursor at 30 s,
 // where it also delayed the catastrophic-command deny check), and permanent
 // refusals were retried for the life of the session. One policy for every
 // host bounds it:

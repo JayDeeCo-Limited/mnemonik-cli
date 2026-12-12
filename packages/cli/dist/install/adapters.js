@@ -1,5 +1,5 @@
 import { pathToFileURL } from 'node:url';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { bytesAt } from './journal.js';
 export const launchHosts = ['claude-code', 'codex', 'cursor', 'antigravity'];
 export const hostOrder = launchHosts;
@@ -83,5 +83,24 @@ export class SimulatedHostAdapter {
         this.grant = undefined;
         return true;
     }
+}
+/** Locations shared by read-only discovery and local connection diagnostics. */
+export function userEditorFiles(home, env = process.env) {
+    const profile = env.CLAUDE_CONFIG_DIR?.trim();
+    const claude = profile ? resolve(profile) : join(home, '.claude');
+    const codex = resolve(env.CODEX_HOME?.trim() || join(home, '.codex'));
+    const gemini = resolve(env.GEMINI_HOME?.trim() || join(home, '.gemini'));
+    return {
+        'claude-code': {
+            hooks: join(claude, 'settings.json'),
+            mcp: join(profile ? claude : home, '.claude.json'),
+        },
+        codex: { hooks: join(codex, 'hooks.json'), mcp: join(codex, 'config.toml') },
+        cursor: { hooks: join(home, '.cursor', 'hooks.json'), mcp: join(home, '.cursor', 'mcp.json') },
+        antigravity: {
+            hooks: join(gemini, 'config', 'hooks.json'),
+            mcp: join(gemini, 'config', 'mcp_config.json'),
+        },
+    };
 }
 //# sourceMappingURL=adapters.js.map

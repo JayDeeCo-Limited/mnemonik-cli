@@ -64,4 +64,23 @@ export declare class SimulatedHostAdapter implements HostAdapter {
     uninstall(writer: AdapterWriter): Promise<void>;
     revoke(grant: Grant): Promise<boolean>;
 }
+/** Locations shared by read-only discovery and local connection diagnostics. */
+export declare function userEditorFiles(home: string, env?: NodeJS.ProcessEnv): {
+    'claude-code': {
+        hooks: string;
+        mcp: string;
+    };
+    codex: {
+        hooks: string;
+        mcp: string;
+    };
+    cursor: {
+        hooks: string;
+        mcp: string;
+    };
+    antigravity: {
+        hooks: string;
+        mcp: string;
+    };
+};
 //# sourceMappingURL=adapters.d.ts.map

@@ -1,6 +1,6 @@
 import { humanReason } from './humanReason.js';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import {
   apiOrigin,
   type AdapterDependencies,
@@ -9,7 +9,7 @@ import {
 } from '@mnemonik/shared';
 import { hostDiscovery } from './hostDiscovery.js';
 import type { Output } from './output.js';
-import { launchHostLabels, launchHosts } from './install/adapters.js';
+import { launchHostLabels, launchHosts, userEditorFiles } from './install/adapters.js';
 
 export type HostName = (typeof launchHostLabels)[(typeof launchHosts)[number]];
 
@@ -67,54 +67,60 @@ export function nodeVersionHelp(version: string, platform: NodeJS.Platform): [st
 
 const hostPaths = (
   home: string,
-  project: string
-): Record<(typeof launchHosts)[number], string[]> => ({
-  'claude-code': [
-    join(home, '.claude', 'settings.json'),
-    join(home, '.claude.json'),
-    join(home, '.claude'),
-    join(project, '.claude', 'settings.json'),
-    join(project, '.mcp.json'),
-    join(project, '.claude'),
-  ],
-  codex: [
-    join(home, '.codex', 'config.toml'),
-    join(home, '.codex', 'hooks.json'),
-    join(home, '.codex'),
-    join(project, '.codex', 'config.toml'),
-    join(project, '.codex', 'hooks.json'),
-    join(project, '.codex'),
-  ],
-  cursor: [
-    join(home, '.cursor', 'mcp.json'),
-    join(home, '.cursor', 'hooks.json'),
-    join(home, '.cursor'),
-    join(project, '.cursor', 'mcp.json'),
-    join(project, '.cursor', 'hooks.json'),
-    join(project, '.cursor'),
-  ],
-  // One config for agy, the desktop app and the IDE; the app and IDE also keep
-  // their own settings folders, so an Antigravity that never ran agy is found.
-  antigravity: [
-    join(home, '.gemini', 'config', 'hooks.json'),
-    join(home, '.gemini', 'config', 'mcp_config.json'),
-    join(home, '.gemini', 'antigravity-cli'),
-    join(home, '.antigravity'),
-    join(home, '.config', 'Antigravity'),
-    join(home, 'Library', 'Application Support', 'Antigravity'),
-    join(home, 'AppData', 'Roaming', 'Antigravity'),
-    join(project, '.agents', 'hooks.json'),
-  ],
-});
+  project: string,
+  env: NodeJS.ProcessEnv
+): Record<(typeof launchHosts)[number], string[]> => {
+  const files = userEditorFiles(home, env);
+  return {
+    'claude-code': [
+      files['claude-code'].hooks,
+      files['claude-code'].mcp,
+      dirname(files['claude-code'].hooks),
+      join(project, '.claude', 'settings.json'),
+      join(project, '.mcp.json'),
+      join(project, '.claude'),
+    ],
+    codex: [
+      files.codex.mcp,
+      files.codex.hooks,
+      dirname(files.codex.hooks),
+      join(project, '.codex', 'config.toml'),
+      join(project, '.codex', 'hooks.json'),
+      join(project, '.codex'),
+    ],
+    cursor: [
+      files.cursor.mcp,
+      files.cursor.hooks,
+      join(home, '.cursor'),
+      join(project, '.cursor', 'mcp.json'),
+      join(project, '.cursor', 'hooks.json'),
+      join(project, '.cursor'),
+    ],
+    // One config for agy, the desktop app and the IDE; the app and IDE also keep
+    // their own settings folders, so an Antigravity that never ran agy is found.
+    antigravity: [
+      files.antigravity.hooks,
+      files.antigravity.mcp,
+      join(dirname(dirname(files.antigravity.hooks)), 'antigravity-cli'),
+      join(home, '.antigravity'),
+      join(home, '.config', 'Antigravity'),
+      join(home, 'Library', 'Application Support', 'Antigravity'),
+      join(home, 'AppData', 'Roaming', 'Antigravity'),
+      join(project, '.agents', 'hooks.json'),
+      join(project, '.agents', 'mcp_config.json'),
+    ],
+  };
+};
 
 /** The launch editors present on this machine, by their files alone. */
 export async function detectEditors(
   home: string,
   root: string,
-  pathExists: (path: string) => Promise<boolean> = hostDiscovery.pathExists
+  pathExists: (path: string) => Promise<boolean> = hostDiscovery.pathExists,
+  env: NodeJS.ProcessEnv = process.env
 ): Promise<Array<{ host: (typeof launchHosts)[number]; path: string }>> {
   const found: Array<{ host: (typeof launchHosts)[number]; path: string }> = [];
-  const paths = hostPaths(home, root);
+  const paths = hostPaths(home, root, env);
   for (const host of launchHosts)
     for (const path of paths[host])
       if (await pathExists(path)) {
@@ -131,7 +137,7 @@ export async function runPreflight(deps: PreflightDependencies = {}): Promise<Pr
   );
   const root = 'root' in resolution ? resolution.root : (deps.cwd ?? process.cwd());
   const hosts: DetectedHost[] = (
-    await detectEditors(home, root, deps.pathExists ?? hostDiscovery.pathExists)
+    await detectEditors(home, root, deps.pathExists ?? hostDiscovery.pathExists, deps.env)
   ).map(({ host, path }) => ({ name: launchHostLabels[host], supported: true, path }));
 
   const projectRoot = 'root' in resolution ? resolution.root : undefined;

@@ -1,5 +1,5 @@
 import { type Execute, type Signer } from './runtimeSigners.js';
-export type HostArtifact = 'claude-code' | 'codex' | 'cursor' | 'grok' | 'antigravity';
+export type HostArtifact = 'claude-code' | 'codex' | 'cursor' | 'antigravity';
 export type Artifact = 'cli' | 'scanner' | HostArtifact;
 export type Reason = 'digest_mismatch' | 'manifest_missing' | 'unsigned' | 'permission' | 'acl_unavailable' | 'lock_held' | 'registry_unavailable' | 'registry_unreachable';
 export declare class RuntimeError extends Error {

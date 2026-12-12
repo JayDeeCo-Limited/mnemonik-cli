@@ -1510,60 +1510,65 @@ describe('host state matrix', () => {
     );
   }, 90_000);
 
-  it('policy-disabled: repair requires action before restoring Codex hooks and --apply re-enables them', async () => {
-    const f = await fixture();
-    // An otherwise healthy machine: both Codex components and the launcher.
-    await runHosts(
-      'install',
-      [...targets(f, 'hooks'), ...targets(f, 'mcp')].filter(({ host }) => host === 'codex'),
-      f.deps
-    );
-    await ensureLauncher({ home: f.home, stateDir: f.deps.stateDir });
-    const config = join(f.home, '.codex', 'config.toml');
-    await writeFile(
-      config,
-      (await readFile(config, 'utf8')).replace('hooks = true', 'hooks = false')
-    );
-    const stdout = capture();
-    // Otherwise healthy: the hooks policy is the only thing wrong here.
-    const common = {
-      home: f.home,
-      hostManagement: f.deps,
-      stdout,
-      scannerStatus: async () => ({ roots: [], exclusions: [], repositories: [] }),
-      codexTrustConditions: async () => [],
-    };
-    expect(
-      await runCli(
-        ['repair', '--host', 'codex', '--component', 'hooks', '--non-interactive', '--json'],
-        common
-      )
-    ).toBe(3);
-    expect(JSON.parse(stdout.text).targets[0]).toMatchObject({
-      status: 'ACTION_REQUIRED',
-      reason: 'codex_hooks_policy_disabled',
-    });
-    expect(await readFile(config, 'utf8')).toContain('hooks = false');
+  it.each(['hooks', 'codex_hooks'])(
+    'policy-disabled: repair respects %s = false until --apply',
+    async (key) => {
+      const f = await fixture();
+      // An otherwise healthy machine: both Codex components and the launcher.
+      await runHosts(
+        'install',
+        [...targets(f, 'hooks'), ...targets(f, 'mcp')].filter(({ host }) => host === 'codex'),
+        f.deps
+      );
+      await ensureLauncher({ home: f.home, stateDir: f.deps.stateDir });
+      const config = join(f.home, '.codex', 'config.toml');
+      await writeFile(
+        config,
+        (await readFile(config, 'utf8')).replace('hooks = true', `${key} = false`)
+      );
+      const stdout = capture();
+      // Otherwise healthy: the hooks policy is the only thing wrong here.
+      const common = {
+        home: f.home,
+        hostManagement: f.deps,
+        stdout,
+        scannerStatus: async () => ({ roots: [], exclusions: [], repositories: [] }),
+        codexTrustConditions: async () => [],
+      };
+      expect(
+        await runCli(
+          ['repair', '--host', 'codex', '--component', 'hooks', '--non-interactive', '--json'],
+          common
+        )
+      ).toBe(3);
+      expect(JSON.parse(stdout.text).status).toBe('ACTION_REQUIRED');
+      expect(JSON.parse(stdout.text).targets[0]).toMatchObject({
+        status: 'ACTION_REQUIRED',
+        reason: 'codex_hooks_policy_disabled',
+      });
+      expect(await readFile(config, 'utf8')).toContain(`${key} = false`);
 
-    stdout.text = '';
-    expect(
-      await runCli(
-        [
-          'repair',
-          '--host',
-          'codex',
-          '--component',
-          'hooks',
-          '--non-interactive',
-          '--json',
-          '--apply',
-        ],
-        common
-      )
-    ).toBe(0);
-    expect(JSON.parse(stdout.text).targets[0].status).toBe('READY');
-    expect(await readFile(config, 'utf8')).toContain('hooks = true');
-  }, 90_000);
+      stdout.text = '';
+      expect(
+        await runCli(
+          [
+            'repair',
+            '--host',
+            'codex',
+            '--component',
+            'hooks',
+            '--non-interactive',
+            '--json',
+            '--apply',
+          ],
+          common
+        )
+      ).toBe(0);
+      expect(JSON.parse(stdout.text).targets[0].status).toBe('READY');
+      expect(await readFile(config, 'utf8')).toContain('hooks = true');
+    },
+    90_000
+  );
 
   it('CLI/host mismatch: mocked consume refuses changed root evidence and writes no identity', async () => {
     const f = await fixture();

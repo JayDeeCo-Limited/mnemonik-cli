@@ -42,7 +42,7 @@ const cases: Array<[string[], string]> = [
   [['data', 'delete'], '34b127120cd7d9f5e4271cd8f23c336d8b0d825d56160e1a3ad6c08d8580c8c3'],
   [['diagnostics'], '44dd4ee1a8a5b83fb97b181f6bf91a3598d158b1541e3c4a8ea39e2c4d8889cd'],
   [['hooks'], '62f6aea284222498d9e2eb6a73cc48dabeaad4bfa81b99accaa2f688e64ab9ac'],
-  [['hooks', 'log'], '2cc77a7fde014f0c737f46ca6d9c333dd032f8b6231e2c5a055c8e27320dbe4f'],
+  [['hooks', 'log'], '34adb034534dd842c219ed82a46a14919cbd5afa1961dd9e5acae642db2ff875'],
   [['identity', 'migrate'], '71b47337a51b58da49dc5b866bb3fa3299b04934b4f4b1db5f8f1449a9730ac2'],
 ];
 

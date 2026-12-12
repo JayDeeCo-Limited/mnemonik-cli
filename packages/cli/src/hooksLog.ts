@@ -14,19 +14,11 @@ import {
   type HookTraceStart,
 } from '@mnemonik/shared/hook-runtime';
 import { relativeTime } from './auth/status.js';
-import { launchHostLabels } from './install/adapters.js';
+import { launchHostLabels, launchHosts } from './install/adapters.js';
 
-/**
- * Every host whose hooks write a trace. VS Code Copilot runs the Claude Code
- * dispatcher and traces as `copilot`; it is not a launch host, so this list is
- * the reader's own.
- */
-export const tracedHosts = ['claude-code', 'codex', 'cursor', 'antigravity', 'copilot'] as const;
+export const tracedHosts = launchHosts;
 export type TracedHost = (typeof tracedHosts)[number];
-export const tracedHostLabels: Record<TracedHost, string> = {
-  ...launchHostLabels,
-  copilot: 'VS Code Copilot',
-};
+export const tracedHostLabels: Record<TracedHost, string> = launchHostLabels;
 
 /** A run with no `end` this long after it started is not running, whatever its pid says. */
 export const UNFINISHED_AFTER_MS = 60_000;

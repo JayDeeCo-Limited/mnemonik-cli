@@ -104,7 +104,7 @@ export class RuntimeReader {
         this.state = resolve(state);
     }
     pointerPath(artifact) {
-        if (!['cli', 'scanner', 'claude-code', 'codex', 'cursor', 'grok', 'antigravity'].includes(artifact))
+        if (!['cli', 'scanner', 'claude-code', 'codex', 'cursor', 'antigravity'].includes(artifact))
             throw new RuntimeError('permission');
         return join(this.state, 'runtimes', artifact, 'current');
     }

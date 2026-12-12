@@ -1998,7 +1998,7 @@ export async function runCli(args, deps = {}) {
             return argumentError(['hooks', 'log'], ['hooks', 'log'], rest, 0);
         const host = parsed.flags.get('host');
         if (host !== undefined && !tracedHosts.includes(host))
-            return usageFailure(output, parsed, { reason: 'invalid_value', path: ['hooks', 'log'], detail: String(host) }, `Unknown coding tool: ${String(host)}. Use claude-code, codex, cursor, antigravity or copilot.`);
+            return usageFailure(output, parsed, { reason: 'invalid_value', path: ['hooks', 'log'], detail: String(host) }, `Unknown coding tool: ${String(host)}. Use claude-code, codex, cursor or antigravity.`);
         const lastFlag = parsed.flags.get('last');
         const last = lastFlag === undefined ? 20 : Number(lastFlag);
         if (!Number.isInteger(last) || last < 1 || last > 10_000)

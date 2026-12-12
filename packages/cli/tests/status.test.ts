@@ -884,12 +884,12 @@ describe('status says each authorization on this machine, by name', () => {
       const machine = await storedMachine({ accessToken: 'a-never-shown' });
       const human = await machine.invoke('status', {
         ...server([claudeSignIn('connected', hoursAgo(1))]).deps,
-        claudeCodeStore: { platform: 'linux', env: { CLAUDE_CONFIG_DIR: '/elsewhere' } },
+        claudeCodeStore: { platform: 'linux', env: { CLAUDE_CONFIG_DIR: machine.home } },
       });
       expect(human).toEqual({
         code: 0,
         text:
-          "Mnemonik is installed and working.\nClaude Code MCP: Mnemonik lists it as authorized. Claude Code's copy on this computer could not be checked because CLAUDE_CONFIG_DIR keeps Claude Code's files in a folder Mnemonik does not read.\n" +
+          "Mnemonik is installed and working.\nClaude Code MCP: Mnemonik lists it as authorized. Claude Code's copy on this computer could not be checked because Claude Code uses a custom credential folder Mnemonik does not read.\n" +
           'Claude Code hooks: authorized.\nScanner: not set up on this computer.\nCLI: signed in.\n',
       });
     }, 20_000);
@@ -1678,4 +1678,36 @@ describe('status speed: independent probes run at the same time, each bounded', 
     // Nothing that could not be checked is claimed.
     expect(result.text).not.toContain('is available; run mnemonik update');
   }, 20_000);
+});
+
+it('checks the selected user profiles and reports disabled hooks even with a working launcher', async () => {
+  const { join } = await import('node:path');
+  const { localEditorStatus } = await import('../src/status.js');
+  const machine = await localMachine();
+  const env = {
+    CLAUDE_CONFIG_DIR: join(machine.home, 'claude-work'),
+    CODEX_HOME: join(machine.home, 'codex-work'),
+    GEMINI_HOME: join(machine.home, 'gemini-work'),
+  };
+  await machine.put(machine.hookEntry, '// hook');
+  const mcpServers = { mnemonik: { url: 'https://api.mnemonik.dev/mcp' } };
+  await machine.put(join(env.CLAUDE_CONFIG_DIR, '.claude.json'), { mcpServers });
+  await machine.put(join(env.CLAUDE_CONFIG_DIR, 'settings.json'), {
+    ...machine.hooksFile('claude-code'),
+    disableAllHooks: true,
+  });
+  await machine.put(join(env.CODEX_HOME, 'hooks.json'), machine.hooksFile('codex'));
+  await machine.put(
+    join(env.CODEX_HOME, 'config.toml'),
+    '[features]\ncodex_hooks = false\n[mcp_servers.mnemonik]\nurl = "https://api.mnemonik.dev/mcp"\n'
+  );
+  await machine.put(join(env.GEMINI_HOME, 'config', 'mcp_config.json'), { mcpServers });
+  const editors = await localEditorStatus(machine.home, env);
+  for (const host of ['claude-code', 'codex'])
+    expect(editors.find((editor) => editor.host === host)).toMatchObject({
+      marked: true,
+      hooks: false,
+      mcp: 'ready',
+    });
+  expect(editors.find((editor) => editor.host === 'antigravity')?.mcp).toBe('ready');
 });

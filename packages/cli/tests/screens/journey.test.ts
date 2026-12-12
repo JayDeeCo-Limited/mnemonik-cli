@@ -593,7 +593,7 @@ it('shows the exact authorization block for all three editors', () => {
   Claude Code      type /mcp, choose mnemonik, then Authenticate
   Codex CLI        run codex mcp login mnemonik
   Codex Desktop    open Settings, Plugins, MCPs, then Authenticate
-  Cursor Desktop   open Cursor Settings, Customize, MCPs, then Authenticate
+  Cursor Desktop   open Grok Build, Customize, MCPs, then Authenticate
 
 `);
 });

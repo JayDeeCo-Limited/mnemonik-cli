@@ -19,15 +19,9 @@ import { basename, isAbsolute, relative, resolve } from 'node:path';
 import { reduceReadiness, serializeReadiness as baseReadiness, } from '@mnemonik/shared';
 import { Output } from './output.js';
 import { runProjectCommand, } from './project.js';
-import { hostOrder } from './install/adapters.js';
+import { hostOrder, launchHostLabels, userEditorFiles, } from './install/adapters.js';
 import { hookStatusConditions } from './install/hosts.js';
 import { launcherStatus } from './launcher.js';
-const editorFiles = [
-    ['claude-code', 'Claude Code', '.claude/settings.json', '.claude.json'],
-    ['codex', 'Codex', '.codex/hooks.json', '.codex/config.toml'],
-    ['cursor', 'Cursor', '.cursor/hooks.json', '.cursor/mcp.json'],
-    ['antigravity', 'Antigravity', '.gemini/config/hooks.json', '.gemini/config/mcp_config.json'],
-];
 const object = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
 function hookCommands(value, owner) {
     if (Array.isArray(value))
@@ -58,13 +52,20 @@ function hookTarget(command) {
     }
     return undefined;
 }
-export async function localEditorStatus(home) {
-    return Promise.all(editorFiles.map(async ([host, name, hooksFile, mcpFile]) => {
-        const read = (file) => readFile(join(home, file), 'utf8').catch((error) => error.code === 'ENOENT' ? null : '');
+export async function localEditorStatus(home, env = process.env) {
+    const files = userEditorFiles(home, env);
+    return Promise.all(hostOrder.map(async (host) => {
+        const name = launchHostLabels[host];
+        const { hooks: hooksFile, mcp: mcpFile } = files[host];
+        const read = (file) => readFile(file, 'utf8').catch((error) => error.code === 'ENOENT' ? null : '');
         const [hooksRaw, mcpRaw] = await Promise.all([read(hooksFile), read(mcpFile)]);
         let commands = [];
+        let hooksDisabled = false;
         try {
-            commands = hookCommands(JSON.parse(hooksRaw ?? '{}'), `${host}-hooks`);
+            const config = JSON.parse(hooksRaw ?? '{}');
+            commands = hookCommands(config, `${host}-hooks`);
+            if (host === 'claude-code' && config?.disableAllHooks === true)
+                hooksDisabled = true;
         }
         catch {
             /* Report the hooks as missing below. */
@@ -79,6 +80,9 @@ export async function localEditorStatus(home) {
         let unreadable;
         try {
             const config = host === 'codex' ? parseToml(mcpRaw ?? '') : JSON.parse(mcpRaw ?? '{}');
+            if (host === 'codex' &&
+                (config.features?.hooks === false || config.features?.codex_hooks === false))
+                hooksDisabled = true;
             declaration = object(config.mcp_servers)
                 ? config.mcp_servers.mnemonik
                 : object(config.mcpServers)
@@ -92,7 +96,7 @@ export async function localEditorStatus(home) {
                     ?.replace(/^Invalid TOML document:\s*/u, '')
                     .trim()
                     .replace(/\.?$/u, '.');
-                unreadable = `${name} settings file ~/${mcpFile} is not valid TOML (line ${error.line}, column ${error.column}): ${reason}`;
+                unreadable = `${name} settings file ${mcpFile === join(home, '.codex', 'config.toml') ? '~/.codex/config.toml' : mcpFile} is not valid TOML (line ${error.line}, column ${error.column}): ${reason}`;
             }
             /* Otherwise report the connection as missing below. */
         }
@@ -108,7 +112,8 @@ export async function localEditorStatus(home) {
             marked: commands.length > 0 ||
                 object(declaration) ||
                 (!!unreadable && /mcp_servers\s*\.\s*["']?mnemonik/u.test(mcpRaw ?? '')),
-            hooks,
+            hooks: hooks && !hooksDisabled,
+            ...(hooksDisabled ? { hooksDisabled: true } : {}),
             ...(credentialFamily ? { credentialFamily } : {}),
             ...(unreadable ? { unreadable } : {}),
             mcp: unreadable
@@ -125,7 +130,7 @@ export async function localEditorStatus(home) {
 export const mcpTurnOnAction = {
     'claude-code': 'In Claude Code, type /mcp, choose mnemonik, then turn it on.',
     codex: 'Open ~/.codex/config.toml, find mnemonik and set enabled = true.',
-    cursor: 'Open Cursor Settings, Customize, MCPs, then turn on mnemonik.',
+    cursor: 'In Grok Build Desktop (Cursor), open Customize, MCPs, then turn on mnemonik.',
     antigravity: 'In Antigravity, type /mcp, choose mnemonik, then turn it on.',
 };
 /** What a person does about a settings file the coding tool cannot read. */
@@ -161,7 +166,16 @@ export async function localInstallationConditions(home, stateDir, launcherOption
     if (!editors.length)
         issue('No coding tool connections were found.', 'Run mnemonik install to set them up again.');
     for (const editor of editors) {
-        if (!editor.hooks)
+        if (editor.hooksDisabled)
+            conditions.push({
+                kind: 'vendor_policy_pending',
+                component: editor.host,
+                reason: `${editor.name} hooks are turned off.`,
+                action: editor.host === 'codex'
+                    ? 'Review the hooks setting under [features] in your Codex config.toml.'
+                    : 'Review disableAllHooks in your Claude Code settings.json.',
+            });
+        else if (!editor.hooks)
             issue(`${editor.name} hooks are missing.`, 'Run mnemonik install to set them up again.', editor.host);
         if (editor.mcp === 'invalid' && editor.unreadable)
             issue(editor.unreadable, UNREADABLE_SETTINGS_ACTION, editor.host);

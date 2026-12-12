@@ -1,5 +1,5 @@
 import { type WindowsBinary } from './hostBinary.js';
-export type HostName = 'claude-code' | 'codex' | 'cursor' | 'grok' | 'vscode-copilot' | 'antigravity';
+export type HostName = 'claude-code' | 'codex' | 'cursor' | 'antigravity';
 export interface Target {
     component: 'hooks' | 'mcp';
     scope: 'user' | 'project';

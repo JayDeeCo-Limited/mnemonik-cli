@@ -33,7 +33,7 @@ export declare const HOOK_STDIN_MAX_BYTES = 1048576;
  * other payload (a partial one fails to parse and the hook fails open).
  * Resolves null past `maxBytes` or on a stream error. After the timeout or
  * the cap the stream is destroyed, so an unclosed pipe no longer holds the
- * process open (Grok's hook returns without calling exit).
+ * process open.
  */
 export declare function readHookStdin(options?: {
     stream?: NodeJS.ReadableStream & {
@@ -46,7 +46,7 @@ export declare function parseHookResponse<T>(response: Response): Promise<T>;
 /** Native host correlation only; never accept checkpoint/model fields here. */
 export declare function validHookSessionId(value: unknown): value is string;
 export interface HookBindingInput {
-    host: 'claude_code' | 'cursor' | 'grok';
+    host: 'claude_code' | 'cursor';
     hostSessionId: string;
     cwd: string;
     server: string;

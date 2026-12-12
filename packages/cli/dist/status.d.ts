@@ -10,19 +10,20 @@ import { Output } from './output.js';
 import { type ProjectCommandDependencies, type ProjectExecutor, type ProjectReadTransport, type ServerProjectState } from './project.js';
 import type { ScannerPickerResult } from './scanner/picker.js';
 import type { PreflightResult } from './preflight.js';
+import { type LaunchHost } from './install/adapters.js';
 import { type LauncherOptions, type LauncherStatus } from './launcher.js';
-declare const editorFiles: readonly [readonly ['claude-code', 'Claude Code', '.claude/settings.json', '.claude.json'], readonly ['codex', 'Codex', '.codex/hooks.json', '.codex/config.toml'], readonly ['cursor', 'Cursor', '.cursor/hooks.json', '.cursor/mcp.json'], readonly ['antigravity', 'Antigravity', '.gemini/config/hooks.json', '.gemini/config/mcp_config.json']];
-export declare function localEditorStatus(home: string): Promise<{
+export declare function localEditorStatus(home: string, env?: NodeJS.ProcessEnv): Promise<{
     host: "antigravity" | "claude-code" | "codex" | "cursor";
     name: "Antigravity" | "Claude Code" | "Codex" | "Cursor";
     marked: boolean;
     hooks: boolean;
+    hooksDisabled?: true | undefined;
     credentialFamily?: string | undefined;
     unreadable?: string | undefined;
     mcp: "disabled" | "invalid" | "missing" | "ready";
 }[]>;
 /** What a person can really do to switch a declared connection back on. */
-export declare const mcpTurnOnAction: Record<(typeof editorFiles)[number][0], string>;
+export declare const mcpTurnOnAction: Record<LaunchHost, string>;
 /** What a person does about a settings file the coding tool cannot read. */
 export declare const UNREADABLE_SETTINGS_ACTION = "Run mnemonik repair; if it cannot fix the file, correct that line by hand.";
 /**
@@ -175,6 +176,7 @@ export declare function installedCodingTools(home: string, stateDir: string): Pr
     name: "Antigravity" | "Claude Code" | "Codex" | "Cursor";
     marked: boolean;
     hooks: boolean;
+    hooksDisabled?: true | undefined;
     credentialFamily?: string | undefined;
     unreadable?: string | undefined;
     mcp: "disabled" | "invalid" | "missing" | "ready";

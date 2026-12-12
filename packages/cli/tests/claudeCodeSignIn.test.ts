@@ -162,7 +162,10 @@ describe('Claude Code stored authorization states, from its credentials file', (
   it('unreadable: Claude Code configured to keep its credentials elsewhere', async () => {
     const m = machine();
     m.credentials(document({ accessToken: ACCESS }));
-    expect(await m.read({ env: { CLAUDE_CONFIG_DIR: '/elsewhere' } })).toEqual({
+    expect(
+      await m.read({ env: { CLAUDE_CONFIG_DIR: join(m.home, 'another-profile') } })
+    ).toBeUndefined();
+    expect(await m.read({ env: { CLAUDE_CONFIG_DIR: m.home } })).toEqual({
       state: 'unreadable',
       expiresAt: null,
       reason: 'custom_folder',

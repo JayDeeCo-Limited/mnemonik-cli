@@ -43,8 +43,8 @@ export declare const POST_TOOL_TIMEOUT_MS = 1500;
  */
 export declare const MCP_PRECHECK_TIMEOUT_MS = 1000;
 /**
- * PreCompact snapshot POST budget (Claude Code and Cursor; Grok keeps a pinned
- * copy). Independent of FETCH_TIMEOUT_MS: the snapshot is the one hook call
+ * PreCompact snapshot POST budget (Claude Code and Cursor)
+ * Independent of FETCH_TIMEOUT_MS: the snapshot is the one hook call
  * whose server work is a write the compaction depends on.
  */
 export declare const PRECOMPACT_TIMEOUT_MS = 4000;
@@ -56,9 +56,7 @@ export declare const PRECOMPACT_TIMEOUT_MS = 4000;
  */
 export declare const HOST_HOOK_TIMEOUT_MS: {
     readonly claude_code: 5000;
-    readonly copilot: 5000;
     readonly codex: 5000;
-    readonly grok: 5000;
     readonly cursor: 30000;
     readonly antigravity: 10000;
 };

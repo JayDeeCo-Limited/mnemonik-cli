@@ -202,30 +202,30 @@ describe('mnemonik hooks log', () => {
     );
   });
 
-  it('reads VS Code Copilot runs and accepts --host copilot', async () => {
+  it('reads Antigravity runs and accepts --host antigravity', async () => {
     const state = await fixture();
     await write(
       state,
-      'copilot',
-      start('copilot', 'v1', 'PreToolUse', 1),
-      end('copilot', 'v1', 'PreToolUse', 1, {
+      'antigravity',
+      start('antigravity', 'v1', 'PreToolUse', 1),
+      end('antigravity', 'v1', 'PreToolUse', 1, {
         calls: [{ path: '/api/v1/hooks/injections', pending: true, ms: 4900 }],
       })
     );
     const io = capture();
     expect(
-      await runCli(['hooks', 'log', '--host', 'copilot'], {
+      await runCli(['hooks', 'log', '--host', 'antigravity'], {
         installStateDir: state,
         stdout: io.stdout,
         hooksLog: { alive: () => false, now: () => NOW },
       })
     ).toBe(0);
     expect(io.out).toMatch(
-      /VS Code Copilot {2}PreToolUse {2}allowed, no output {2}140 ms {2}server: injections no answer by exit 4900 ms\n$/
+      /Antigravity {2}PreToolUse {2}allowed, no output {2}140 ms {2}server: injections no answer by exit 4900 ms\n$/
     );
     const all = capture();
     await runCli(['hooks', 'log'], { installStateDir: state, stdout: all.stdout });
-    expect(all.out).toContain('VS Code Copilot');
+    expect(all.out).toContain('Antigravity');
   });
 
   it('prints the full records with --json', async () => {
@@ -312,6 +312,7 @@ describe('mnemonik hooks log', () => {
 
   it.each([
     [['hooks'], 'missing_subcommand'],
+    [['hooks', 'log', '--host', 'copilot'], 'invalid_value'],
     [['hooks', 'log', '--host', 'grok'], 'invalid_value'],
     [['hooks', 'log', '--last', '0'], 'invalid_value'],
     [['hooks', 'log', 'extra'], 'invalid_value'],

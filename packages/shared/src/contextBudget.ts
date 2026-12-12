@@ -12,8 +12,6 @@ export const REFLEX_NOTE_BUDGET_BYTES = {
   claude_code: 6_000,
   codex: 6_000,
   cursor: 6_000,
-  grok: 6_000,
-  vscode: 6_000,
   antigravity: 6_000,
 } as const;
 

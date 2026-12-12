@@ -173,7 +173,7 @@ describe('an editor signed in on another machine', () => {
         listing({ ...grant(clientName, 5), deviceInstallationId: MAC }),
         grantHost(grant(clientName, 5))!
       );
-    expect(elsewhere('GitHub Copilot')).toBe(true);
+    expect(elsewhere('Antigravity')).toBe(false);
     expect(elsewhere('Claude Code')).toBe(false);
     expect(elsewhere('Codex')).toBe(false);
     expect(signedInElsewhere(listing({ ...on(MAC, 5), activatedAt: null }), 'cursor')).toBe(false);

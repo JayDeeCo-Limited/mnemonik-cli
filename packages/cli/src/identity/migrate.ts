@@ -256,14 +256,12 @@ async function collectCandidates(options: MigrationOptions): Promise<{
     ['codex-config', join(home, '.codex', 'config.toml')],
     ['cursor-config', join(home, '.cursor', 'mcp.json')],
     ['cursor-config', join(home, '.cursor', 'hooks.json')],
-    ['grok-config', join(home, '.grok', 'config.toml')],
   ] as const;
   for (const [name, path] of configs) await addConfig(candidates, sources, name, path);
 
   for (const [name, directory] of [
     ['claude-recent', join(home, '.claude', 'projects')],
     ['cursor-recent', join(home, '.cursor', 'projects')],
-    ['grok-recent', join(home, '.grok', 'projects')],
   ] as const) {
     const entries = await files(directory);
     sources.push({ name, path: directory, status: entries.length ? 'found' : 'absent' });

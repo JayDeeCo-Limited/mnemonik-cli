@@ -4,6 +4,7 @@ import { chmod, mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { clearProjectIdentityCache, findProjectIdentity } from '../src/hookRuntime.js';
 import {
   resolveNearestProjectIdentity,
   resolveProjectIdentity,
@@ -48,6 +49,10 @@ async function repository(): Promise<{ base: string; project: string }> {
 
 async function projectOf(cwd: string): Promise<{ id?: string; root?: string; kind: string }> {
   const result = await resolveNearestProjectIdentity(cwd);
+  clearProjectIdentityCache();
+  const hook = await findProjectIdentity(cwd);
+  assert.equal(hook?.projectId, result.kind === 'ok' ? result.identity.projectId : undefined);
+  assert.equal(hook?.projectRoot, result.kind === 'ok' ? result.root : undefined);
   return {
     kind: result.kind,
     ...(result.kind === 'ok' ? { id: result.identity.projectId, root: result.root } : {}),

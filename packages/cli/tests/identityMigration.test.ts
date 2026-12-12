@@ -221,7 +221,6 @@ describe('private identity migration', () => {
       join(f.home, '.claude', 'projects', encoded),
       join(f.home, '.codex', 'sessions'),
       join(f.home, '.cursor', 'projects', encoded.replace(/^-/, '')),
-      join(f.home, '.grok', 'projects', encoded),
       join(f.home, '.config', 'Cursor', 'User', 'workspaceStorage', 'one'),
     ];
     await Promise.all(directories.map((path) => mkdir(path, { recursive: true })));
@@ -255,9 +254,6 @@ describe('private identity migration', () => {
           writeFile(join(f.home, '.cursor', 'hooks.json'), JSON.stringify({ root: target })),
         ])
       ),
-      mkdir(join(f.home, '.grok'), { recursive: true }).then(() =>
-        writeFile(join(f.home, '.grok', 'config.toml'), `cwd = "${target}"\n`)
-      ),
       writeFile(
         join(f.home, '.config', 'Cursor', 'User', 'workspaceStorage', 'one', 'workspace.json'),
         JSON.stringify({ folder: `file://${target}` })
@@ -281,12 +277,10 @@ describe('private identity migration', () => {
         'claude-config-and-recent',
         'codex-config',
         'cursor-config',
-        'grok-config',
         'claude-recent',
         'codex-recent',
         'cursor-recent',
         'cursor-workspaces',
-        'grok-recent',
       ])
     );
   });

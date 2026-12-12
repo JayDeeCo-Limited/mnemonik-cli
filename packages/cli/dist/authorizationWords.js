@@ -30,7 +30,7 @@ export function unreadableBecause(tool, reason) {
         case 'credential_manager':
             return `${tool} keeps it in Windows Credential Manager, which Mnemonik does not read`;
         case 'custom_folder':
-            return `CLAUDE_CONFIG_DIR keeps ${tool}'s files in a folder Mnemonik does not read`;
+            return `${tool} uses a custom credential folder Mnemonik does not read`;
         case 'macos_keychain':
             return `${tool} keeps it in the macOS Keychain, which Mnemonik does not read`;
         case 'system_keyring':

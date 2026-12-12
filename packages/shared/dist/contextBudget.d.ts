@@ -4,8 +4,6 @@ export declare const REFLEX_NOTE_BUDGET_BYTES: {
     readonly claude_code: 6000;
     readonly codex: 6000;
     readonly cursor: 6000;
-    readonly grok: 6000;
-    readonly vscode: 6000;
     readonly antigravity: 6000;
 };
 export interface ContextBudgetItem {

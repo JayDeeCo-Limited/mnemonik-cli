@@ -43,10 +43,10 @@ export const validGrant = (grant: AccountGrant): boolean =>
 
 /**
  * Editors that can run on one machine while their hooks run on another (Cursor
- * over SSH, VS Code with Copilot over Remote SSH). Claude Code and Codex sign in
+ * over SSH). Claude Code and Codex sign in
  * where their hooks run, so a sign-in elsewhere says nothing about this machine.
  */
-const REMOTE_EDITOR_HOSTS: ReadonlySet<HostName> = new Set(['cursor', 'vscode-copilot']);
+const REMOTE_EDITOR_HOSTS: ReadonlySet<HostName> = new Set(['cursor']);
 
 const newest = (grants: readonly AccountGrant[]) =>
   grants

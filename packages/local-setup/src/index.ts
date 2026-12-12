@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { isCanonicalUuid, resolveProjectIdentity } from '@mnemonik/shared';
+import type { resolveProjectIdentity } from '@mnemonik/shared';
 import { realpath, unlink } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import {
@@ -447,6 +447,9 @@ export function createProjectSetupExecutor(deps: ExecutorDependencies) {
           outcome = 'created';
         }
         await deps.fault?.('after_remote_response');
+        // Hook credentials also import local-setup. Keep the full shared
+        // catalog (including code parsers) out of every hook's startup.
+        const { isCanonicalUuid } = await import('@mnemonik/shared/project-identity-file');
         if (!isCanonicalUuid(remote.projectId)) return actionRequired('invalid_server_result');
         record.remote = {
           projectId: remote.projectId,

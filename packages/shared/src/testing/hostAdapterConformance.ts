@@ -135,7 +135,6 @@ export function hostAdapterConformance(
   }
   const versionOutput = {
     cursor: '3.20.17',
-    grok: 'grok 1.0.25',
     'claude-code': '2.1.268 (Claude Code)',
     codex: 'codex-cli 0.145.0',
   }[options.name];
@@ -168,13 +167,11 @@ export function hostAdapterConformance(
     'Windows prefers vendor installation, then filters ordered where candidates and caches the result',
     async ({ deps, target }) => {
       const name = options.name === 'claude-code' ? 'claude' : options.name;
-      const extension = options.name === 'grok' ? '.exe' : '.cmd';
+      const extension = '.cmd';
       const preferred =
         options.name === 'cursor'
           ? 'C:/Local/Programs/cursor/resources/app/bin/cursor.cmd'
-          : options.name === 'grok'
-            ? 'C:/User/.grok/bin/grok.exe'
-            : `C:/Roaming/npm/${name}.cmd`;
+          : `C:/Roaming/npm/${name}.cmd`;
       const normalize = win32.normalize;
       for (const installed of [true, false]) {
         const fallback = normalize(`C:/First Bin/${name}${extension}`);
@@ -214,11 +211,8 @@ export function hostAdapterConformance(
         );
         assert.equal(calls.filter((call) => call.join(' ').includes('--version')).length, 1);
         for (const [file, ...args] of calls.filter(([file]) => !file.endsWith('where.exe'))) {
-          if (extension === '.exe') assert.equal(file, expected);
-          else {
-            assert.equal(file, 'C:/Windows/System32/cmd.exe');
-            assert.deepEqual(args.slice(0, 4), ['/d', '/s', '/c', `""${expected}"`]);
-          }
+          assert.equal(file, 'C:/Windows/System32/cmd.exe');
+          assert.deepEqual(args.slice(0, 4), ['/d', '/s', '/c', `""${expected}"`]);
         }
       }
     }
@@ -228,7 +222,7 @@ export function hostAdapterConformance(
       scopes: options.scopes,
       revoke: ['claude-code', 'codex'].includes(options.name),
       components: ['hooks', 'mcp'],
-      nativeConnect: !['grok', 'claude-code', 'cursor'].includes(options.name),
+      nativeConnect: !['claude-code', 'cursor'].includes(options.name),
       ...(options.name === 'cursor' ? { nativeListing: false } : {}),
     });
     const inspection = await adapter.verify();
@@ -336,6 +330,15 @@ export function hostAdapterConformance(
         await writeChanges(staged);
         assert.equal((await adapter.inspect(target)).declarationPresent, true);
         await assertForeign(configPath(scope));
+        const partial = JSON.parse(configuration.content.toString());
+        delete partial.hooks[event];
+        await writeFile(configPath(scope), JSON.stringify(partial));
+        assert.equal(
+          (await adapter.inspect(target)).declarationPresent,
+          false,
+          'missing pre-tool registration'
+        );
+        await writeChanges(staged);
         const installed = await snapshot(root);
         for (const operation of [adapter.update, adapter.repair]) {
           staged.length = 0;
@@ -425,14 +428,8 @@ export function hostAdapterConformance(
           const raw = plan.changes[0]?.content.toString();
           assert.ok(raw);
           assert.ok(raw.includes('https://api.mnemonik.dev/mcp'));
-          const sessionHeader = /headers\s*=.*"x-mcp-session-id"\s*=\s*"\{\{session_id\}\}"/u;
-          const withoutSessionHeader =
-            options.name === 'grok' && config.toml
-              ? raw.replace(/,?\s*"x-mcp-session-id"\s*=\s*"\{\{session_id\}\}"/u, '')
-              : raw;
-          if (options.name === 'grok') assert.match(raw, sessionHeader);
-          if (scope === 'user') assert.match(withoutSessionHeader, /x-mnemonik-installation-id/);
-          else assert.doesNotMatch(withoutSessionHeader, /x-mnemonik-installation-id/);
+          if (scope === 'user') assert.match(raw, /x-mnemonik-installation-id/);
+          else assert.doesNotMatch(raw, /x-mnemonik-installation-id/);
           if (config.toml) assert.ok(raw.startsWith(original));
           else {
             const parsed = JSON.parse(raw);
@@ -490,7 +487,6 @@ export function hostAdapterConformance(
             const repaired = await readFile(path, 'utf8');
             assert.match(repaired, /x-mnemonik-installation-id/);
             assert.match(repaired, /keep exactly/);
-            if (options.name === 'grok') assert.match(repaired, /x-mcp-session-id/);
             if (config.toml) {
               const withoutManagedHeader = repaired
                 .replace(

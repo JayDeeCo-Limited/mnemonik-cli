@@ -131,9 +131,7 @@ it('installs hooks and MCP declarations for three editors without launching or l
   expect(stdout.match(/One step is left in each coding tool/g)).toHaveLength(1);
   expect(stdout).toContain('Claude Code      type /mcp, choose mnemonik, then Authenticate');
   expect(stdout).toContain('Codex CLI        run codex mcp login mnemonik');
-  expect(stdout).toContain(
-    'Cursor Desktop   open Cursor Settings, Customize, MCPs, then Authenticate'
-  );
+  expect(stdout).toContain('Cursor Desktop   open Grok Build, Customize, MCPs, then Authenticate');
   const targets = (await readOwnership(fixture.deps.stateDir)).targets;
   expect(targets).toHaveLength(hostOrder.length * 2);
   const declarations = await Promise.all(
