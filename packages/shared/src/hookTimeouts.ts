@@ -175,13 +175,13 @@ export const HOOK_REQUEST_ID_HEADER = 'x-mnemonik-hook-request-id';
 export const HOOK_BUDGET_HEADER = 'x-mnemonik-hook-budget-ms';
 
 /**
- * One timer for a single JIT request, including any credential read. Hooks run
- * in a fresh process per event, so performance.now() includes stdin and edits.
+ * One timer for a single JIT request, including any credential read. The event
+ * starts at process start for a hook, or at dispatch in a long-lived runner.
  * Like the hedged client, publish the time left when fetch copies the headers.
  */
-export function withJitTimeout(host: HookHost) {
+export function withJitTimeout(host: HookHost, eventStartedAt = 0) {
   const start = performance.now();
-  const ms = Math.min(JIT_FETCH_TIMEOUT_MS, hookTimeLeftMs(host, start));
+  const ms = Math.min(JIT_FETCH_TIMEOUT_MS, hookTimeLeftMs(host, start - eventStartedAt));
   if (ms <= 0) return null;
   const deadline = start + ms;
   return {

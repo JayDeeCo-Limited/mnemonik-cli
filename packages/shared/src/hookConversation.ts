@@ -194,12 +194,14 @@ export class HookConversation {
           ['SessionStart', 'SubagentStart', 'UserPromptSubmit'].includes(String(body.event))));
     let rejected: string | undefined;
     const send = async (holdsLock: boolean, retried = false): Promise<Response> => {
-      await this.load();
+      // The other calls made for this event can adopt a replacement while
+      // this one is in flight. A refusal refers only to the handle we sent.
+      const sent = await this.load();
       const response = await post({
         ...init,
         body: JSON.stringify({
           ...body,
-          ...(this.conversationId ? { conversationId: this.conversationId } : {}),
+          ...(sent ? { conversationId: sent } : {}),
         }),
       });
       const result = response.ok
@@ -212,7 +214,7 @@ export class HookConversation {
             conversationId?: unknown;
           } | null)
         : null;
-      if (this.conversationId && result?.ok === false && result.reason === 'invalid_conversation') {
+      if (sent && result?.ok === false && result.reason === 'invalid_conversation') {
         if (acquisition && holdsLock && !retried) {
           // An acquiring route refuses a handle before it does anything (the
           // check follows authentication), so sending the same call once
@@ -220,19 +222,20 @@ export class HookConversation {
           // this call carries it to the tool, instead of the session losing a
           // call to the refusal (a handle signed for an identity that has
           // since changed, or a signing-secret rotation). Once, never more.
-          await this.dropHeld(this.conversationId);
+          await this.dropHeld(sent);
           return send(holdsLock, true);
         }
-        rejected = this.conversationId;
+        rejected = sent;
         return response;
       }
-      if (acquisition && response.ok) {
-        if (boundedHandle(result?.conversationId)) {
-          if (this.conversationId && this.conversationId !== result.conversationId)
-            throw new Error('conversation response mismatch');
-          await this.save(result.conversationId);
-        }
-      } else if (this.conversationId) await this.save(this.conversationId);
+      if (acquisition && boundedHandle(result?.conversationId)) {
+        const expected = sent ?? this.conversationId;
+        if (expected && expected !== result.conversationId)
+          throw new Error('conversation response mismatch');
+        // read() already refreshes retention. Rewriting a cached handle on
+        // reply can roll back a newer bootstrap in another hook process.
+        if (!expected) await this.save(result.conversationId);
+      }
       return response;
     };
     const callId = hookCallId(init.headers);
@@ -342,22 +345,22 @@ export class HookConversation {
         return;
       }
       const object = value as Record<string, unknown>;
+      if (object.isError === true) return;
       if (boundedHandle(object.conversationId)) return object.conversationId;
       if (typeof object.text === 'string' && object.text.length < 65536) {
         const id = walk(object.text, depth + 1);
         if (id) return id;
       }
       for (const key of ['structuredContent', 'result', 'content']) {
-        const nested = object[key];
-        for (const child of Array.isArray(nested) ? nested : [nested]) {
-          const id = walk(child, depth + 1);
-          if (id) return id;
-        }
+        // Wrapped MCP content follows the same last-marker rule as bare blocks.
+        const id = walk(object[key], depth + 1);
+        if (id) return id;
       }
       return;
     };
     const id = walk(result, 0);
-    if (id) await this.locked(() => this.save(id));
+    // Rewriting an echoed handle could undo another process's newer bootstrap.
+    if (id && id !== this.conversationId) await this.locked(() => this.save(id));
   }
 }
 

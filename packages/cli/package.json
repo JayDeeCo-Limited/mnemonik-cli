@@ -1,6 +1,6 @@
 {
   "name": "@mnemonik/cli",
-  "version": "0.1.284",
+  "version": "0.1.285",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/JayDeeCo-Limited/mnemonik-cli.git"
@@ -28,9 +28,9 @@
     "prepack": "node ../../scripts/host-closure.mjs"
   },
   "dependencies": {
-    "@mnemonik/credentials": "0.1.280",
-    "@mnemonik/local-setup": "0.1.280",
-    "@mnemonik/shared": "8.9.8",
+    "@mnemonik/credentials": "0.1.281",
+    "@mnemonik/local-setup": "0.1.281",
+    "@mnemonik/shared": "8.9.9",
     "smol-toml": "^1.9.0"
   },
   "devDependencies": {
@@ -44,27 +44,27 @@
     "hosts": {
       "claude-code": {
         "package": "@mnemonik/claude-code-hooks",
-        "version": "0.9.461",
+        "version": "0.9.462",
         "closure": [
           {
             "name": "@mnemonik/claude-code-hooks",
-            "version": "0.9.461",
-            "integrity": "sha512-ibyAiwH7l/J5rRdb1nm9OxpiriHDpJkdMFpWRcPPJ7G8JHMYDucldStYVBrlsln9B0F8Xc6U6Jk1o0CBt9tkqw=="
+            "version": "0.9.462",
+            "integrity": "sha512-IT7+5WHTpBTUZ/wi7JrrMhOwmXAWsnVnuxssbDEz1PznCemsJpBL/DKxe/2IuCsK+/qFx5MSmU+UQfRYOI+NVw=="
           },
           {
             "name": "@mnemonik/credentials",
-            "version": "0.1.280",
-            "integrity": "sha512-WMsnntowtWoRDiHN/QA2Uct+7sej8t5xZ6RDns2FWbMXFjBRGHoefHtsxalt8x5mR9x96sbpG6LclPmoIEr21w=="
+            "version": "0.1.281",
+            "integrity": "sha512-cffS2bom/IQsD1dJRsoFhJuEJut24NOvooQpwdEjYAl0R0LzZ+sOqjl5ev0NCD2huQW/g4U3RRx+oKR1E9BaZw=="
           },
           {
             "name": "@mnemonik/local-setup",
-            "version": "0.1.280",
-            "integrity": "sha512-bB5ZkL+2M83Qxtv1wOZ12Y2NMGyJ7Guz1MnJfTId/632QZS3YZ8zMv5DgqmiM6XIK85cUnldvIOsXHml/Otlsw=="
+            "version": "0.1.281",
+            "integrity": "sha512-j7MyvbSY7IlGWCu8kXWCOVOlboh19rnk+LbJcOY/AO9nWaBnUggd6QHobaKsmq9K9oiH8o747q9Mgj4WIAKeWg=="
           },
           {
             "name": "@mnemonik/shared",
-            "version": "8.9.8",
-            "integrity": "sha512-Gz8eiu1kEltXV/Ff4Dwiz7Rh9BDLtBUiSxKKH4CZSNXeFDoCUrbaelgqJFuZHAoyUXdZF7jHShoXcL/186WPHw=="
+            "version": "8.9.9",
+            "integrity": "sha512-VWFxrubaFHunc9JTBh+xdJa9HwIu3KqCfZkt/GUhHUonliQ7RKme88NPAteCZF0nXjXjIllBdr5XRXtYDaqACg=="
           },
           {
             "name": "@vue/compiler-core",
@@ -275,27 +275,27 @@
       },
       "codex": {
         "package": "@mnemonik/codex-hooks",
-        "version": "0.8.429",
+        "version": "0.8.430",
         "closure": [
           {
             "name": "@mnemonik/codex-hooks",
-            "version": "0.8.429",
-            "integrity": "sha512-holtw1qSKCyhVKkyxlaZ5g3l+Sls+BjbhR+HJ2GtSCWGR6Lbv/EwsFDQYKB0B1jomhVrp5Nq7Hw02A2BbFMDIg=="
+            "version": "0.8.430",
+            "integrity": "sha512-bHNwxArw+9wBJHmOMBIP3EWnkhbgNvukjCke7OnHUVBKQ3lcv7DL7hg6C/zGiGtgArdD8bFcu0tnN5mvlpD6Xg=="
           },
           {
             "name": "@mnemonik/credentials",
-            "version": "0.1.280",
-            "integrity": "sha512-WMsnntowtWoRDiHN/QA2Uct+7sej8t5xZ6RDns2FWbMXFjBRGHoefHtsxalt8x5mR9x96sbpG6LclPmoIEr21w=="
+            "version": "0.1.281",
+            "integrity": "sha512-cffS2bom/IQsD1dJRsoFhJuEJut24NOvooQpwdEjYAl0R0LzZ+sOqjl5ev0NCD2huQW/g4U3RRx+oKR1E9BaZw=="
           },
           {
             "name": "@mnemonik/local-setup",
-            "version": "0.1.280",
-            "integrity": "sha512-bB5ZkL+2M83Qxtv1wOZ12Y2NMGyJ7Guz1MnJfTId/632QZS3YZ8zMv5DgqmiM6XIK85cUnldvIOsXHml/Otlsw=="
+            "version": "0.1.281",
+            "integrity": "sha512-j7MyvbSY7IlGWCu8kXWCOVOlboh19rnk+LbJcOY/AO9nWaBnUggd6QHobaKsmq9K9oiH8o747q9Mgj4WIAKeWg=="
           },
           {
             "name": "@mnemonik/shared",
-            "version": "8.9.8",
-            "integrity": "sha512-Gz8eiu1kEltXV/Ff4Dwiz7Rh9BDLtBUiSxKKH4CZSNXeFDoCUrbaelgqJFuZHAoyUXdZF7jHShoXcL/186WPHw=="
+            "version": "8.9.9",
+            "integrity": "sha512-VWFxrubaFHunc9JTBh+xdJa9HwIu3KqCfZkt/GUhHUonliQ7RKme88NPAteCZF0nXjXjIllBdr5XRXtYDaqACg=="
           },
           {
             "name": "@vue/compiler-core",
@@ -506,27 +506,27 @@
       },
       "cursor": {
         "package": "@mnemonik/cursor-hooks",
-        "version": "0.7.416",
+        "version": "0.7.417",
         "closure": [
           {
             "name": "@mnemonik/cursor-hooks",
-            "version": "0.7.416",
-            "integrity": "sha512-xpTI41PI0h7E6YkqGmsxS3AiKNPVuoWCc/G6NsS7tEcpCH2KhJuvV9ERtypDhj93LrRQfgytvvzPaKwlw7aLRw=="
+            "version": "0.7.417",
+            "integrity": "sha512-WZwODrIjQyzjlM26MBvZQ2NKMJmuhJpnlkqlKNEfotqaNDLY4Ji9jtpXVTAfAimdqBUXzTELD50b/5q6v8ipLw=="
           },
           {
             "name": "@mnemonik/credentials",
-            "version": "0.1.280",
-            "integrity": "sha512-WMsnntowtWoRDiHN/QA2Uct+7sej8t5xZ6RDns2FWbMXFjBRGHoefHtsxalt8x5mR9x96sbpG6LclPmoIEr21w=="
+            "version": "0.1.281",
+            "integrity": "sha512-cffS2bom/IQsD1dJRsoFhJuEJut24NOvooQpwdEjYAl0R0LzZ+sOqjl5ev0NCD2huQW/g4U3RRx+oKR1E9BaZw=="
           },
           {
             "name": "@mnemonik/local-setup",
-            "version": "0.1.280",
-            "integrity": "sha512-bB5ZkL+2M83Qxtv1wOZ12Y2NMGyJ7Guz1MnJfTId/632QZS3YZ8zMv5DgqmiM6XIK85cUnldvIOsXHml/Otlsw=="
+            "version": "0.1.281",
+            "integrity": "sha512-j7MyvbSY7IlGWCu8kXWCOVOlboh19rnk+LbJcOY/AO9nWaBnUggd6QHobaKsmq9K9oiH8o747q9Mgj4WIAKeWg=="
           },
           {
             "name": "@mnemonik/shared",
-            "version": "8.9.8",
-            "integrity": "sha512-Gz8eiu1kEltXV/Ff4Dwiz7Rh9BDLtBUiSxKKH4CZSNXeFDoCUrbaelgqJFuZHAoyUXdZF7jHShoXcL/186WPHw=="
+            "version": "8.9.9",
+            "integrity": "sha512-VWFxrubaFHunc9JTBh+xdJa9HwIu3KqCfZkt/GUhHUonliQ7RKme88NPAteCZF0nXjXjIllBdr5XRXtYDaqACg=="
           },
           {
             "name": "@vue/compiler-core",
@@ -737,27 +737,27 @@
       },
       "antigravity": {
         "package": "@mnemonik/antigravity-hooks",
-        "version": "0.1.6",
+        "version": "0.1.7",
         "closure": [
           {
             "name": "@mnemonik/antigravity-hooks",
-            "version": "0.1.6",
-            "integrity": "sha512-cbos536XxgTYDn/HQiTP67HfMP+bqmE4RyrkM8kJM52+Te9baCyLnLhoZzyA4nghM/MCrBdvh4q1vlZAg7/jnw=="
+            "version": "0.1.7",
+            "integrity": "sha512-XI6Gg4sFyRv9ek0PG8DkbxdF0zmDuw3EVB9lw5c1oEwGYCR3trZzfbcdTd19TqN3KaK4xquoevW0XiFmCfC34A=="
           },
           {
             "name": "@mnemonik/credentials",
-            "version": "0.1.280",
-            "integrity": "sha512-WMsnntowtWoRDiHN/QA2Uct+7sej8t5xZ6RDns2FWbMXFjBRGHoefHtsxalt8x5mR9x96sbpG6LclPmoIEr21w=="
+            "version": "0.1.281",
+            "integrity": "sha512-cffS2bom/IQsD1dJRsoFhJuEJut24NOvooQpwdEjYAl0R0LzZ+sOqjl5ev0NCD2huQW/g4U3RRx+oKR1E9BaZw=="
           },
           {
             "name": "@mnemonik/local-setup",
-            "version": "0.1.280",
-            "integrity": "sha512-bB5ZkL+2M83Qxtv1wOZ12Y2NMGyJ7Guz1MnJfTId/632QZS3YZ8zMv5DgqmiM6XIK85cUnldvIOsXHml/Otlsw=="
+            "version": "0.1.281",
+            "integrity": "sha512-j7MyvbSY7IlGWCu8kXWCOVOlboh19rnk+LbJcOY/AO9nWaBnUggd6QHobaKsmq9K9oiH8o747q9Mgj4WIAKeWg=="
           },
           {
             "name": "@mnemonik/shared",
-            "version": "8.9.8",
-            "integrity": "sha512-Gz8eiu1kEltXV/Ff4Dwiz7Rh9BDLtBUiSxKKH4CZSNXeFDoCUrbaelgqJFuZHAoyUXdZF7jHShoXcL/186WPHw=="
+            "version": "8.9.9",
+            "integrity": "sha512-VWFxrubaFHunc9JTBh+xdJa9HwIu3KqCfZkt/GUhHUonliQ7RKme88NPAteCZF0nXjXjIllBdr5XRXtYDaqACg=="
           },
           {
             "name": "@vue/compiler-core",
