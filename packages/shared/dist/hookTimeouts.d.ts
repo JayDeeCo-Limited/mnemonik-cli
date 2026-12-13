@@ -1,17 +1,8 @@
 /**
  * Hook dispatcher HTTP timeout budgets + AbortSignal helper.
  *
- * Single source of truth for the timeouts used by the three host-side
- * hook dispatcher packages (`@mnemonik/claude-code-hooks`,
- * `@mnemonik/codex-hooks`, `@mnemonik/cursor-hooks`). Before the
- * 2026-05-16 audit Finding #7 cross-cutting cleanup, each package
- * declared its own copy of these constants and a near-identical
- * `withTimeout` helper - coordinating a budget change required three
- * synchronised edits with no enforcement that the values matched.
- *
- * Surface is intentionally minimal: small constants + a single helper
- * function. No fetch wrappers here - request shaping stays per-package
- * because each host expresses its hook payloads differently.
+ * Shared by the Claude Code, Codex, Cursor and Antigravity hook packages.
+ * Each host keeps its own event and payload shapes.
  */
 /**
  * Snapshot / file-context / policy-reminder / injections fetch budget. Critical-path.
@@ -26,10 +17,11 @@
  * floor fetch times out). A full synthesis build is fired in the background
  * (fire-and-forget) and never awaited, so delivery never blocks on LLM work.
  *
- * Invariant: no endpoint on a hook's critical path may await an LLM synthesis
- * call; client timeouts here cover Redis/DB reads and the bounded cold floor.
+ * These calls never wait for a model. Prompt-only JIT has its own budget.
  */
 export declare const FETCH_TIMEOUT_MS = 2000;
+/** Prompt-only draft and judgement, parallel to ambient recall. */
+export declare const JIT_FETCH_TIMEOUT_MS = 3000;
 /** Telemetry fan-out budget. Drop the metric rather than hold the user. */
 export declare const TELEMETRY_TIMEOUT_MS = 500;
 /** PostToolUse / track-ide-edit budget. Faster than FETCH because it's fire-and-forget. */
@@ -77,6 +69,12 @@ export declare const HOOK_TIMEOUT_MARGIN_MS = 500;
 export declare const HOOK_STDIN_TIMEOUT_MS = 500;
 /** The latest an event's own work may run to, measured from process start. */
 export declare function hookDeadlineMs(host: HookHost): number;
+/**
+ * Time left in this hook process. The elapsed time already includes startup
+ * and the stdin read. Leave room to write the answer before the host discards
+ * it, and use whole milliseconds for AbortSignal.timeout.
+ */
+export declare function hookTimeLeftMs(host: HookHost, now?: number): number;
 /**
  * Spawn an `AbortController` tied to a timeout. Returns the signal plus a
  * `cleanup` function the caller MUST invoke (in `finally`) to clear the
@@ -148,6 +146,19 @@ export declare const HOOK_REQUEST_ID_HEADER = "x-mnemonik-hook-request-id";
  * decides an answer the client will not be there to receive.
  */
 export declare const HOOK_BUDGET_HEADER = "x-mnemonik-hook-budget-ms";
+/**
+ * One timer for a single JIT request, including any credential read. Hooks run
+ * in a fresh process per event, so performance.now() includes stdin and edits.
+ * Like the hedged client, publish the time left when fetch copies the headers.
+ */
+export declare function withJitTimeout(host: HookHost): {
+    signal: AbortSignal;
+    cleanup: () => void;
+    headers: {
+        'content-type': string;
+        readonly "x-mnemonik-hook-budget-ms": string;
+    };
+} | null;
 /**
  * Sent on every hook request: the hook runtime that sent it and its version,
  * as `<runtime>/<version>` (for example `claude-code/0.9.50`). The server
