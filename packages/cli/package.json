@@ -1,6 +1,6 @@
 {
   "name": "@mnemonik/cli",
-  "version": "0.1.282",
+  "version": "0.1.283",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/JayDeeCo-Limited/mnemonik-cli.git"
@@ -737,12 +737,12 @@
       },
       "antigravity": {
         "package": "@mnemonik/antigravity-hooks",
-        "version": "0.1.4",
+        "version": "0.1.5",
         "closure": [
           {
             "name": "@mnemonik/antigravity-hooks",
-            "version": "0.1.4",
-            "integrity": "sha512-nYFigl3WQjrLX9qRUgIbAfMgYY5Ax9BznxK3ABYdrlU5H6Ohx8JZPQ46Epja6kqLySiJfHXYVKxiGsLE3c0yyA=="
+            "version": "0.1.5",
+            "integrity": "sha512-kv3z/OZJGB7+lagNX9yuf7dkpkpz9uAVZsp/L+V2QxJy27Kf3cBEylK98AnPNOsTkCuAkRd9PZS+8uxYwOedZg=="
           },
           {
             "name": "@mnemonik/credentials",
