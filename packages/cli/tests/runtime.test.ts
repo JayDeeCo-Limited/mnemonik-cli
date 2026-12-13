@@ -1,8 +1,10 @@
+import { withLock } from '@mnemonik/local-setup';
 import * as fs from 'node:fs/promises';
 import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { pruneRuntimeVersions } from '../src/runtime/retention.js';
 import { guardNpmLaunch } from '../src/runtime/bootstrap.js';
 import { hash, RuntimeStore, updateRuntime, type RuntimeSource } from '../src/runtime/store.js';
 import { verifySigner, verifyWindowsPermission } from '../src/runtime/signers.js';
@@ -159,6 +161,23 @@ describe('verified runtime transactions', () => {
     expect(
       (await readdir(join(state, 'runtimes/cli'))).some((name) => name.startsWith('.stage-'))
     ).toBe(false);
+  });
+
+  it('checks each staged destination once, including a retry, and rejects altered files', async () => {
+    const candidate = source('1.0.0');
+    const bytes = vi.spyOn(store, 'bytes');
+    const stage = () => store.stageRuntime('cli', '1.0.0', candidate);
+    const first = await stage();
+    const target = join(first.directory, 'manifest.json');
+    const destinationReads = () => bytes.mock.calls.filter(([file]) => file === target).length;
+    const reads = [destinationReads()];
+    bytes.mockClear();
+    expect((await stage()).reference).toEqual(first.reference);
+    reads.push(destinationReads());
+    expect(reads).toEqual([1, 1]);
+    await writeFile(first.entry, 'changed');
+    await expect(stage()).rejects.toThrow('digest_mismatch');
+    await expect(store.verifyRuntime('cli')).rejects.toThrow('manifest_missing');
   });
 
   it('still rejects a different manifest for an installed version', async () => {
@@ -334,6 +353,232 @@ describe('verified runtime transactions', () => {
     });
     expect(run).not.toHaveBeenCalled();
   });
+});
+
+describe('obsolete runtime versions', () => {
+  type TestArtifact = 'cli' | 'codex' | 'scanner';
+  function release(artifact: TestArtifact, version: string) {
+    const src = artifact === 'scanner' ? signedScanner().source : source(version);
+    src.manifest.version = version;
+    src.manifest.artifact = artifact;
+    if (src.manifest.source.kind === 'npm') {
+      const pkg = artifact === 'cli' ? 'cli' : 'codex-hooks';
+      const receipt = src.manifest.source.packages[0]!;
+      receipt.name = '@mnemonik/' + pkg;
+      receipt.tarball =
+        'https://registry.npmjs.org/@mnemonik/' + pkg + '/-/' + pkg + '-' + version + '.tgz';
+      const entry = `node_modules/@mnemonik/${pkg}/dist/${artifact === 'cli' ? 'router' : 'hook'}.js`;
+      src.files = { [entry]: src.files['entry.js']! };
+      src.manifest.files = { [entry]: src.manifest.files['entry.js']! };
+      src.manifest.entry = entry;
+    }
+    return src;
+  }
+  async function populate(artifact: TestArtifact, count: number) {
+    const entries = [];
+    for (let i = 1; i <= count; i++) {
+      const version = i + '.0.0';
+      const installed = await store.installRuntime(artifact, version, release(artifact, version));
+      await fs.utimes(installed.directory, 0, 0);
+      entries.push(installed);
+    }
+    return entries;
+  }
+
+  it('keeps current, rollback, recently installed, altered and unrecognised files', async () => {
+    const [discard, changed, extra, link, young] = await populate('cli', 7);
+    const base = join(state, 'runtimes/cli');
+    await writeFile(changed!.entry, 'edited in place');
+    await writeFile(join(extra!.directory, 'notes'), 'mine');
+    await fs.utimes(extra!.directory, 0, 0);
+    await symlink(changed!.entry, join(link!.directory, 'link'));
+    await fs.utimes(link!.directory, 0, 0);
+    await fs.utimes(young!.directory, new Date(), new Date());
+    await mkdir(join(base, '0.0.1'));
+    await symlink(changed!.directory, join(base, '0.0.2'));
+    // Even an old timestamp does not make a newer staged version expendable.
+    const future = await store.stageRuntime('cli', '8.0.0', release('cli', '8.0.0'));
+    await fs.utimes(future.directory, 0, 0);
+    expect(await pruneRuntimeVersions(store, ['cli'])).toBe(1);
+    await expect(fs.stat(discard!.directory)).rejects.toMatchObject({ code: 'ENOENT' });
+    expect((await readdir(base)).sort()).toEqual([
+      '0.0.1',
+      '0.0.2',
+      '2.0.0',
+      '3.0.0',
+      '4.0.0',
+      '5.0.0',
+      '6.0.0',
+      '7.0.0',
+      '8.0.0',
+      'current',
+    ]);
+    expect(await readFile(changed!.entry, 'utf8')).toBe('edited in place');
+    expect(await readFile(join(extra!.directory, 'notes'), 'utf8')).toBe('mine');
+    expect((await store.rollbackRuntime('cli')).reference.version).toBe('6.0.0');
+  });
+
+  it('keeps both generations of a second profile and refuses interrupted installs', async () => {
+    await populate('codex', 5);
+    const base = join(state, 'runtimes/codex');
+    const runId = '99999999-9999-4999-8999-999999999999';
+    const dir = join(state, 'install', runId);
+    await mkdir(dir, { recursive: true, mode: 0o700 });
+    const journal = join(dir, 'journal.json');
+    await writeFile(
+      journal,
+      JSON.stringify({ schemaVersion: 1, runId, phase: 'staged', targets: [], declaredTargets: [] })
+    );
+    expect(await pruneRuntimeVersions(store, ['codex'])).toBe(0);
+    await rm(journal);
+    await writeFile(
+      join(state, 'host-ownership.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        generation: 1,
+        targets: [
+          {
+            id: 'second',
+            profilePath: 'second',
+            host: 'codex',
+            component: 'mcp',
+            version: '2.0.0',
+            previous: { version: '1.0.0' },
+            files: [],
+          },
+        ],
+      })
+    );
+    expect(await pruneRuntimeVersions(store, ['codex'])).toBe(1);
+    expect((await readdir(base)).sort()).toEqual(['1.0.0', '2.0.0', '4.0.0', '5.0.0', 'current']);
+  });
+
+  it('lets a repair claim a version while old packages are being checked', async () => {
+    await populate('codex', 4);
+    const owner = join(state, 'host-ownership.json');
+    const save = async (generation: number, version: string) =>
+      writeFile(
+        owner,
+        JSON.stringify({
+          schemaVersion: 1,
+          generation,
+          targets: [
+            {
+              id: 'work',
+              profilePath: 'work',
+              host: 'codex',
+              component: 'hooks',
+              version,
+              files: [],
+            },
+          ],
+        })
+      );
+    await save(1, '4.0.0');
+    const verify = store.verifyRetainedRuntime.bind(store);
+    let repaired = false;
+    vi.spyOn(store, 'verifyRetainedRuntime').mockImplementationOnce(async (artifact, ref) => {
+      const verified = await verify(artifact, ref);
+      await withLock(join(state, 'install-owner.json'), 0, async () => {
+        await save(2, ref.version);
+        repaired = true;
+      });
+      return verified;
+    });
+    await pruneRuntimeVersions(store, ['codex']);
+    expect(repaired).toBe(true);
+    expect(store.verifyRetainedRuntime).toHaveBeenCalledTimes(1);
+    const pinned = JSON.parse(await readFile(owner, 'utf8')).targets[0].version;
+    await expect(
+      fs.stat(join(state, 'runtimes/codex', pinned, 'manifest.json'))
+    ).resolves.toBeDefined();
+  });
+  it('limits each pass and ignores unknown empty folders and dev builds', async () => {
+    const versions = await populate('cli', 7);
+    const empty = join(versions[0]!.directory, 'extras');
+    await mkdir(empty);
+    await fs.utimes(versions[0]!.directory, 0, 0);
+    vi.stubEnv('MNEMONIK_DEV_RELEASE_DIR', state);
+    expect(await pruneRuntimeVersions(store, ['cli'])).toBe(0);
+    vi.stubEnv('MNEMONIK_DEV_RELEASE_DIR', undefined);
+    expect(await pruneRuntimeVersions(store, ['cli', 'cli'])).toBe(2);
+    expect(await pruneRuntimeVersions(store, ['cli'])).toBe(2);
+    expect(await pruneRuntimeVersions(store, ['cli'])).toBe(0);
+    expect(await readdir(empty)).toEqual([]);
+    expect((await readdir(join(state, 'runtimes/cli'))).sort()).toEqual([
+      '1.0.0',
+      '6.0.0',
+      '7.0.0',
+      'current',
+    ]);
+  });
+
+  it('keeps a custom source, a still-running invocation, and versions newer than either pointer', async () => {
+    const entries = await populate('cli', 5);
+    const manual = await store.stageRuntime('cli', '0.1.0', source('0.1.0'));
+    await fs.utimes(manual.directory, 0, 0);
+    const held = await store.stageRuntime('cli', '4.1.0', release('cli', '4.1.0'));
+    await fs.utimes(held.directory, 0, 0);
+    const args = process.argv;
+    try {
+      process.argv = [process.execPath, entries[0]!.entry];
+      expect(await pruneRuntimeVersions(store, ['cli'])).toBe(2);
+      expect(await pruneRuntimeVersions(store, ['cli'])).toBe(0);
+    } finally {
+      process.argv = args;
+    }
+    expect((await readdir(join(state, 'runtimes/cli'))).sort()).toEqual([
+      '0.1.0',
+      '1.0.0',
+      '4.0.0',
+      '4.1.0',
+      '5.0.0',
+      'current',
+    ]);
+  });
+
+  it('will not remove a release if the rollback pointer cannot be trusted', async () => {
+    await populate('cli', 3);
+    const file = store.pointerPath('cli');
+    const pointer = JSON.parse(await readFile(file, 'utf8'));
+    pointer.previous.manifestSha256 = '0'.repeat(64);
+    await writeFile(file, JSON.stringify(pointer));
+    await expect(pruneRuntimeVersions(store, ['cli'])).rejects.toThrow();
+    expect(await readdir(join(state, 'runtimes/cli'))).toContain('1.0.0');
+  });
+
+  it.runIf(process.platform === 'linux')(
+    'keeps the running scanner and a pending service replacement',
+    async () => {
+      const releases = await populate('scanner', 5);
+      const scan = vi.spyOn(store, 'verifyRetainedRuntime');
+      expect(await pruneRuntimeVersions(store, ['scanner'])).toBe(0);
+      const dir = join(state, 'scanner/service-replacement');
+      await mkdir(dir, { recursive: true, mode: 0o700 });
+      await writeFile(
+        join(state, 'scanner/status.json'),
+        JSON.stringify({
+          snapshot: { version: '1.0.0', supervisor: { binaryPath: releases[2]!.entry } },
+        })
+      );
+      await writeFile(join(dir, 'state-2.0.0.json'), '{}');
+      expect(await pruneRuntimeVersions(store, ['scanner'])).toBe(0);
+      expect(await readdir(join(state, 'runtimes/scanner'))).toEqual(
+        expect.arrayContaining(['1.0.0', '2.0.0'])
+      );
+      expect(scan).not.toHaveBeenCalled();
+      await rm(join(dir, 'state-2.0.0.json'));
+      expect(await pruneRuntimeVersions(store, ['scanner'])).toBe(1);
+      expect((await readdir(join(state, 'runtimes/scanner'))).sort()).toEqual([
+        '1.0.0',
+        '3.0.0',
+        '4.0.0',
+        '5.0.0',
+        'current',
+      ]);
+      expect((await store.rollbackRuntime('scanner')).reference.version).toBe('4.0.0');
+    }
+  );
 });
 
 describe('npm launch guard', () => {

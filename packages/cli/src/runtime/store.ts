@@ -122,13 +122,12 @@ export class RuntimeStore extends RuntimeReader {
         await assertOwned();
         try {
           await lstat(target);
-          await this.verifyAt(artifact, ref, target);
         } catch (e) {
           if (!missing(e)) throw e;
           await rename(stage, target);
         }
-        await this.verifyAt(artifact, ref, target);
-        if (!activate) return this.verifyAt(artifact, ref, target);
+        const verified = await this.verifyAt(artifact, ref, target);
+        if (!activate) return verified;
         if (previous?.current.version !== version)
           await atomicWrite(
             this.pointerPath(artifact),

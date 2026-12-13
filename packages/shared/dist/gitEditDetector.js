@@ -1101,6 +1101,7 @@ export async function reportEditsWithinBudget(options) {
         pruneRemovedRoots(options.snapshotFile);
     const due = [...new Set([...options.paths, ...Object.keys(retryState.pending)])].filter((path) => retryState.pending[path] && retryState.pending[path].nextAt <= start);
     let queue = (retryState.pausedUntil ?? 0) > start ? [] : due;
+    let earlierWaveAnswered = false;
     while (queue.length > 0) {
         const remaining = deadline - now();
         if (remaining <= 0)
@@ -1129,6 +1130,10 @@ export async function reportEditsWithinBudget(options) {
                 entry.nextAt = retryState.pausedUntil;
             }
             else {
+                // A later wave may have just milliseconds left. Running out of
+                // this hook's time must not spend a path's retry allowance.
+                if (earlierWaveAnswered && result.timedOut && timeout < policy.attemptTimeoutMs)
+                    continue;
                 entry.attempts += 1;
                 if (entry.attempts >= policy.maxAttempts) {
                     drop(path, `${entry.attempts} attempts, last: ${result.detail}`);
@@ -1145,9 +1150,13 @@ export async function reportEditsWithinBudget(options) {
         if (rateLimited)
             break;
         if (results.every(([, result]) => result.kind === 'transient' && result.timedOut)) {
-            retryState.pausedUntil = at + policy.hungServerPauseMs;
+            // Pause only when the entire event timed out. A successful earlier
+            // wave is evidence the server answered during this event.
+            if (!earlierWaveAnswered)
+                retryState.pausedUntil = at + policy.hungServerPauseMs;
             break;
         }
+        earlierWaveAnswered = true;
     }
     const pendingPaths = Object.keys(retryState.pending);
     if (pendingPaths.length > policy.maxPending) {

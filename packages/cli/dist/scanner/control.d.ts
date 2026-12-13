@@ -4,6 +4,9 @@ export interface ScannerReceipt {
     snapshot: {
         devReleaseSource?: boolean;
         version: string | null;
+        supervisor?: {
+            binaryPath?: string;
+        };
         lifecycle: {
             state: string;
             reason: string;

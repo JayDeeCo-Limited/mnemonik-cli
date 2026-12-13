@@ -225,7 +225,7 @@ const registry = vi.fn<typeof fetch>(async (url) => {
 });
 beforeAll(async () => {
   fixture = await mkdtemp(join(tmpdir(), 'self-update-'));
-  for (const version of ['1.0.0', '1.1.0']) {
+  for (const version of ['0.9.0', '1.0.0', '1.1.0']) {
     const dir = join(fixture, version);
     await mkdir(join(dir, 'dist'), { recursive: true });
     await writeFile(
@@ -331,6 +331,86 @@ it('plain update --json installs latest, retaining the old CLI as previous', asy
     dist(latest).tarball,
   ]);
 });
+it.each(['mcp', 'hooks'])(
+  'only waits for an update profile choice for hooks (%s)',
+  async (component) => {
+    const targets = ['one', 'two'].map((id) => ({
+      id,
+      host: 'codex',
+      component,
+      scope: 'user',
+      home: state,
+      profilePath: join(state, id, 'config.toml'),
+      files: [],
+      version: '0.8.177',
+      artifactDigest: 'fixture',
+      runtimePointer: store.pointerPath('codex'),
+    }));
+    const path = join(state, 'host-ownership.json');
+    const original = JSON.stringify({ schemaVersion: 1, generation: 1, targets });
+    await writeFile(path, original);
+    const { code, report } = await update();
+    if (component === 'hooks') {
+      expect(code).toBe(3);
+      expect(report.reason).toBe('ambiguous_profile');
+      // Daily updates discard output. They cannot wait on a choice that
+      // nobody can see, or consume the next line in a command pipeline.
+      for (const automatic of [true, false]) {
+        const input = Object.assign(Readable.from([]), { isTTY: automatic });
+        const read = vi.spyOn(input, 'read');
+        const discard = { write: () => true };
+        const result = await runCli(['update', ...(automatic ? ['--automatic'] : [])], {
+          installStateDir: state,
+          home: state,
+          input,
+          stdout: discard,
+          stderr: discard,
+        });
+        expect(result).toBe(3);
+        expect(read).not.toHaveBeenCalled();
+      }
+      expect((await store.verifyRuntime('cli')).reference.version).toBe('1.0.0');
+    } else {
+      expect(code).toBe(0);
+      expect(report.cli.status).toBe('UPDATED');
+    }
+    expect(await readFile(path, 'utf8')).toBe(original);
+  }
+);
+
+it.each([
+  { automatic: true, failed: false },
+  { automatic: true, failed: true },
+  { automatic: false, failed: false },
+])(
+  'cleans old versions only after successful background maintenance ($automatic, $failed)',
+  async ({ automatic, failed }) => {
+    // A previous install that predates the rollback slot.
+    const first = latest;
+    latest = '0.9.0';
+    const old = await npmReleaseSource(registry, async () => ({
+      version: latest,
+      'dist.integrity': dist(latest).integrity,
+      'dist.tarball': dist(latest).tarball,
+    }));
+    const candidate = await store.stageRuntime('cli', latest, old);
+    await utimes(candidate.directory, 0, 0);
+    latest = first;
+    corrupt = failed;
+    const code = automatic
+      ? await runCli(['update', '--automatic'], { installStateDir: state, home: state })
+      : (await update()).code;
+    if (failed) expect(code).not.toBe(0);
+    else expect(code).toBe(0);
+    if (failed || !automatic) {
+      expect(await readFile(candidate.entry)).toEqual(old.files[old.manifest.entry]);
+    } else {
+      await expect(stat(candidate.directory)).rejects.toMatchObject({ code: 'ENOENT' });
+      expect((await store.rollbackRuntime('cli')).reference.version).toBe('1.0.0');
+    }
+  }
+);
+
 it('keeps the owned launcher unchanged across a real CLI version update', async () => {
   const launcher = await ensureLauncher({ home: state, stateDir: state });
   const bytes = await readFile(launcher.path);

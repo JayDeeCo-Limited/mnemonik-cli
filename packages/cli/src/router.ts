@@ -64,10 +64,12 @@ import { readFile, realpath } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import {
   RuntimeStore,
+  type Artifact,
   updateRuntime,
   type RuntimeSource,
   type RuntimeUpdate,
 } from './runtime/store.js';
+import { pruneRuntimeVersions } from './runtime/retention.js';
 import { recordUpdateCheck } from './runtime/updateCheck.js';
 import { updateCli, cliUpdateHint } from './runtime/selfUpdate.js';
 import { homedir } from 'node:os';
@@ -292,7 +294,12 @@ async function retryUpdateOnce<T>(
  * through one keep doing so.
  */
 function personPresent(parsed: Parsed, deps: CliDependencies): boolean {
-  if (parsed.flags.has('json') || parsed.flags.has('non-interactive')) return false;
+  if (
+    parsed.flags.has('automatic') ||
+    parsed.flags.has('json') ||
+    parsed.flags.has('non-interactive')
+  )
+    return false;
   if (deps.input) return (deps.input as Readable & { isTTY?: boolean }).isTTY !== false;
   return process.stdin.isTTY === true;
 }
@@ -889,7 +896,7 @@ async function runHostCommand(
       state,
       host ? String(host) : undefined,
       undefined,
-      component ? String(component) : undefined
+      command === 'update' ? 'hooks' : component ? String(component) : undefined
     );
     resolved.selected = resolved.selected.filter((target) =>
       hostOrder.includes(target.host as never)
@@ -897,9 +904,7 @@ async function runHostCommand(
     resolved.ambiguous = resolved.ambiguous.filter((profile) =>
       resolved.selected.some((target) => target.profilePath === profile)
     );
-    if (command === 'update')
-      resolved.selected = resolved.selected.filter((target) => target.component === 'hooks');
-    if (resolved.ambiguous.length && !json && !parsed.flags.has('non-interactive')) {
+    if (resolved.ambiguous.length && personPresent(parsed, deps)) {
       const profile = await chooseHostProfile(
         deps.input ?? process.stdin,
         output,
@@ -1106,6 +1111,22 @@ async function runHostCommand(
               ? 'updated'
               : 'current'
       );
+    // Only the detached daily updater should spend time rechecking
+    // thousands of old package files. Never make a person wait for it.
+    if (
+      all &&
+      parsed.flags.has('automatic') &&
+      !failed &&
+      !hostsFailed &&
+      !scannerConsentPending &&
+      !codexTrustPending &&
+      hostExit === 0
+    ) {
+      const artifacts: Artifact[] = ['cli', ...selections.map((s) => s.host)];
+      if (scanner) artifacts.push('scanner');
+      // A busy or incomplete install simply waits for another update.
+      await pruneRuntimeVersions(store, artifacts).catch(() => undefined);
+    }
     if (fullUninstall && hostExit === 0) {
       // A damaged install can lose the runtime pointer and still leave a service
       // registered, so the saved scanner state also counts as one to remove. A
