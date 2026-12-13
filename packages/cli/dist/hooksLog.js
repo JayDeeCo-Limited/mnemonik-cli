@@ -153,10 +153,19 @@ function clock(ts) {
     const pad = (value) => String(value).padStart(2, '0');
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
+// Cursor can launch a Claude hook with its own payload. The version string
+// alone is ambiguous. Use the recorded field names, never their contents.
+function startedByCursor(invocation) {
+    const fields = invocation.input?.fields;
+    return (invocation.host === 'claude-code' &&
+        fields?.cursor_version !== undefined &&
+        fields.conversation_id !== undefined);
+}
 /** One plain line per invocation. */
 export function invocationLine(invocation) {
     const tool = invocation.input?.tool ? ` (${invocation.input.tool})` : '';
-    const head = `${clock(invocation.ts)}  ${tracedHostLabels[invocation.host]}  ${invocation.event ?? 'unknown event'}${tool}`;
+    const source = startedByCursor(invocation) ? ' (started by Cursor)' : '';
+    const head = `${clock(invocation.ts)}  ${tracedHostLabels[invocation.host]}${source}  ${invocation.event ?? 'unknown event'}${tool}`;
     if (!invocation.end)
         return invocation.state === 'running'
             ? `${head}  still running`
@@ -218,7 +227,7 @@ export async function hookActivityLines(stateDir, now, alive = processAlive) {
             now: () => now,
             tailBytes: 64 * 1024,
         });
-        const last = invocations.at(-1);
+        const last = invocations.filter((run) => !startedByCursor(run)).at(-1);
         if (!last)
             continue;
         const when = relativeTime(Date.parse(last.ts), now);

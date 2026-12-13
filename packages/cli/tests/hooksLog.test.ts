@@ -332,6 +332,45 @@ describe('mnemonik hooks log', () => {
 });
 
 describe('doctor hook activity', () => {
+  it('keeps Cursor imports in the Claude hook log without counting them as Claude Code activity', async () => {
+    const state = await stateDir();
+    const imported = { fields: { cursor_version: 14, conversation_id: 38 } };
+    await write(
+      state,
+      'claude-code',
+      start('claude-code', 'import', 'preToolUse', 1, imported),
+      end('claude-code', 'import', 'preToolUse', 1)
+    );
+    expect(await hookActivityLines(state, NOW, () => false)).toEqual([]);
+    await write(
+      state,
+      'claude-code',
+      start('claude-code', 'native', 'PreToolUse', 9, {
+        hostVersion: '2.1',
+        fields: { version: 5 },
+      })
+    );
+    await write(
+      state,
+      'cursor',
+      start('cursor', 'cursor', 'preToolUse', 1, imported),
+      end('cursor', 'cursor', 'preToolUse', 1)
+    );
+    expect(await hookActivityLines(state, NOW, () => false)).toEqual([
+      'Claude Code hooks last ran 9 minutes ago but were stopped before they finished. Run mnemonik hooks log --host claude-code for detail.',
+      'Cursor hooks last ran 1 minute ago.',
+    ]);
+    const io = capture();
+    expect(
+      await runCli(['hooks', 'log', '--host', 'claude-code', '--last', '1'], {
+        installStateDir: state,
+        stdout: io.stdout,
+        stderr: io.stderr,
+      })
+    ).toBe(0);
+    expect(io.out).toContain('Claude Code (started by Cursor)  preToolUse');
+  });
+
   it('says when each coding tool last ran its hooks, with no event names, ids or paths', async () => {
     const state = await fixture();
     expect(await hookActivityLines(state, NOW, () => false)).toEqual([

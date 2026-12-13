@@ -1,6 +1,6 @@
 {
   "name": "@mnemonik/cli",
-  "version": "0.1.287",
+  "version": "0.1.288",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/JayDeeCo-Limited/mnemonik-cli.git"
@@ -275,12 +275,12 @@
       },
       "codex": {
         "package": "@mnemonik/codex-hooks",
-        "version": "0.8.432",
+        "version": "0.8.433",
         "closure": [
           {
             "name": "@mnemonik/codex-hooks",
-            "version": "0.8.432",
-            "integrity": "sha512-EGUTohFt9gDh/JZYAtr+xXdgaSHT1F+54Yp4Zx8Hy1+VlXSD+q2r95LjKGifrs+dMr3uyAfDe8Fm6rL0e+Nb1A=="
+            "version": "0.8.433",
+            "integrity": "sha512-KaMLt4dIAuDrgGZzsgClhS4J5qaB8Nu2YBRmg5cnu4QIqTRxH15eOBDXzFWIYM84V6XcQOiSo1Gz7XM6IEAx8A=="
           },
           {
             "name": "@mnemonik/credentials",
@@ -506,12 +506,12 @@
       },
       "cursor": {
         "package": "@mnemonik/cursor-hooks",
-        "version": "0.7.419",
+        "version": "0.7.420",
         "closure": [
           {
             "name": "@mnemonik/cursor-hooks",
-            "version": "0.7.419",
-            "integrity": "sha512-WfaseMFrKoL336DpvBWj8uDczFDP/tx2hcMe6x9Yk2C5h1uge/e03ypdXQVMtwDglppH9HCiME78jq6XWyLgRA=="
+            "version": "0.7.420",
+            "integrity": "sha512-czcsievXF8O2li3fwsVuaD80H6r/mmZLTEkWnolAb5YOgyRqqGjGVgceedKVs86O0ub32sPycVcUm4uYHb/42g=="
           },
           {
             "name": "@mnemonik/credentials",
