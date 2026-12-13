@@ -1,6 +1,6 @@
 {
   "name": "@mnemonik/cli",
-  "version": "0.1.285",
+  "version": "0.1.286",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/JayDeeCo-Limited/mnemonik-cli.git"
@@ -275,12 +275,12 @@
       },
       "codex": {
         "package": "@mnemonik/codex-hooks",
-        "version": "0.8.430",
+        "version": "0.8.431",
         "closure": [
           {
             "name": "@mnemonik/codex-hooks",
-            "version": "0.8.430",
-            "integrity": "sha512-bHNwxArw+9wBJHmOMBIP3EWnkhbgNvukjCke7OnHUVBKQ3lcv7DL7hg6C/zGiGtgArdD8bFcu0tnN5mvlpD6Xg=="
+            "version": "0.8.431",
+            "integrity": "sha512-s4fExcfqeppIUzNyQHCKX3mw56zakfcidWq+odMcjexqFFzPahwCImQe8B7Bc7K9YwHHPPW3LRLQfEmAXzGZDg=="
           },
           {
             "name": "@mnemonik/credentials",
@@ -506,12 +506,12 @@
       },
       "cursor": {
         "package": "@mnemonik/cursor-hooks",
-        "version": "0.7.417",
+        "version": "0.7.418",
         "closure": [
           {
             "name": "@mnemonik/cursor-hooks",
-            "version": "0.7.417",
-            "integrity": "sha512-WZwODrIjQyzjlM26MBvZQ2NKMJmuhJpnlkqlKNEfotqaNDLY4Ji9jtpXVTAfAimdqBUXzTELD50b/5q6v8ipLw=="
+            "version": "0.7.418",
+            "integrity": "sha512-G/eX5rRtgUdDIadCwnPJJaEd4jV+a0nhDhdjdJf0Bm7nGIpfHHQ8O2ITohkHjuJ3OvkvUClFNav8h9hG/u3FVg=="
           },
           {
             "name": "@mnemonik/credentials",
@@ -737,12 +737,12 @@
       },
       "antigravity": {
         "package": "@mnemonik/antigravity-hooks",
-        "version": "0.1.7",
+        "version": "0.1.8",
         "closure": [
           {
             "name": "@mnemonik/antigravity-hooks",
-            "version": "0.1.7",
-            "integrity": "sha512-XI6Gg4sFyRv9ek0PG8DkbxdF0zmDuw3EVB9lw5c1oEwGYCR3trZzfbcdTd19TqN3KaK4xquoevW0XiFmCfC34A=="
+            "version": "0.1.8",
+            "integrity": "sha512-WVWpx+4U/Llx8NYIzLjfC00YCAbyqadH48X09MAnZXGj6x/c0gyVw1xOl0233o+OGXK/FrTMaLfoFoVnkv3LgA=="
           },
           {
             "name": "@mnemonik/credentials",
