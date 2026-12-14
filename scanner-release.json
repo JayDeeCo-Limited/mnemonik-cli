@@ -1,15 +1,15 @@
 {
-  "version": "8.9.17",
-  "digestsSha256": "ce2e3c6d7a4c4ff3703d264cfea9fa9e569590695fa80c7e307e2d259679a040",
+  "version": "8.9.18",
+  "digestsSha256": "da483599d29b3052f6dddb7a51fd02d40cd22a92703eca42dc6f02cb61189d56",
   "platforms": {
     "darwin-arm64": {
       "schemaVersion": 1,
       "artifact": "scanner",
-      "version": "8.9.17",
+      "version": "8.9.18",
       "entry": "scanner-darwin-arm64",
       "files": {
         "scanner-darwin-arm64": {
-          "sha256": "5bd3a9f14f18cdbcbedc9b74f35b62692ccc11d0f7441fad2abe7c4c31b8fd15",
+          "sha256": "477fe413e7268347753cfdf33e0b533f183196f7d02c7507681acc53539257f5",
           "size": 152538832,
           "executable": true
         }
@@ -17,7 +17,7 @@
       "totalSize": 152538832,
       "source": {
         "kind": "release",
-        "url": "https://github.com/JayDeeCo-Limited/mnemonik-cli/releases/download/scanner-v8.9.17/"
+        "url": "https://github.com/JayDeeCo-Limited/mnemonik-cli/releases/download/scanner-v8.9.18/"
       },
       "signer": {
         "platform": "darwin",
@@ -29,16 +29,16 @@
     "linux-arm64": {
       "schemaVersion": 1,
       "artifact": "scanner",
-      "version": "8.9.17",
+      "version": "8.9.18",
       "entry": "scanner-linux-arm64",
       "files": {
         "scanner-linux-arm64": {
-          "sha256": "5eaa3fccc9d7a723d7072b19d124f06d0556f2b45c141ca9209d9578362fac0d",
+          "sha256": "76d309c0491a24cea79a515c80d706188eb46f3db5dcbf58a58f21eac569f0f7",
           "size": 153488512,
           "executable": true
         },
         "scanner-linux-arm64.minisig": {
-          "sha256": "5b0191bb1b931d27babc0c041d28117ac9e0231e9b2948f9daaef91366f35136",
+          "sha256": "794441014dbf72b91f9f796ea645fde6c9e349100c5ccf820042b72088a5bda4",
           "size": 314,
           "executable": false
         }
@@ -46,7 +46,7 @@
       "totalSize": 153488826,
       "source": {
         "kind": "release",
-        "url": "https://github.com/JayDeeCo-Limited/mnemonik-cli/releases/download/scanner-v8.9.17/"
+        "url": "https://github.com/JayDeeCo-Limited/mnemonik-cli/releases/download/scanner-v8.9.18/"
       },
       "signer": {
         "platform": "linux",
@@ -59,16 +59,16 @@
     "linux-x64": {
       "schemaVersion": 1,
       "artifact": "scanner",
-      "version": "8.9.17",
+      "version": "8.9.18",
       "entry": "scanner-linux-x64",
       "files": {
         "scanner-linux-x64": {
-          "sha256": "1b3b5e15e7fcf8e5d68480edaa7060b486889f32f98b02007f95952bc9f919be",
+          "sha256": "dbcf87b0aa88331da9ae31c99ebb6cbe149ccad259877ef1d4d2fe22931e6a72",
           "size": 156896448,
           "executable": true
         },
         "scanner-linux-x64.minisig": {
-          "sha256": "289699d5f6b72a2c4fd0364224715a29fbde027bc0dd5a0dd781a4d2fa9ebf70",
+          "sha256": "1c41c6ef92c218553a4f5f7664309f3687a86d735707d18b8d32ce71d1b66428",
           "size": 312,
           "executable": false
         }
@@ -76,7 +76,7 @@
       "totalSize": 156896760,
       "source": {
         "kind": "release",
-        "url": "https://github.com/JayDeeCo-Limited/mnemonik-cli/releases/download/scanner-v8.9.17/"
+        "url": "https://github.com/JayDeeCo-Limited/mnemonik-cli/releases/download/scanner-v8.9.18/"
       },
       "signer": {
         "platform": "linux",
@@ -89,11 +89,11 @@
     "win-x64": {
       "schemaVersion": 1,
       "artifact": "scanner",
-      "version": "8.9.17",
+      "version": "8.9.18",
       "entry": "scanner-win-x64.exe",
       "files": {
         "scanner-win-x64.exe": {
-          "sha256": "d16692b4cdc27c9dc44b7ce9f233bf4efee111559f189d1600da6aa8abaa4fe6",
+          "sha256": "a4955be570c286f552a13b37ea113e3fc047e37bc00e21f4c6f1c5af773368ec",
           "size": 124041728,
           "executable": true
         }
@@ -101,7 +101,7 @@
       "totalSize": 124041728,
       "source": {
         "kind": "release",
-        "url": "https://github.com/JayDeeCo-Limited/mnemonik-cli/releases/download/scanner-v8.9.17/"
+        "url": "https://github.com/JayDeeCo-Limited/mnemonik-cli/releases/download/scanner-v8.9.18/"
       },
       "signingStatus": "unsigned",
       "disclosureVersion": "2026.09.1"
