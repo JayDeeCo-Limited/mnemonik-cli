@@ -3,8 +3,7 @@ import { promisify } from 'node:util';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { hostOrder } from '../../src/install/adapters.js';
 import {
   hostNpmSource,
@@ -26,67 +25,46 @@ export const FIXTURE_HOST_VERSIONS = {
 export async function packedHosts() {
   const root = await mkdtemp(join(tmpdir(), 'host-packs-'));
   const packs = new Map<string, { version: string; bytes: Buffer }>();
-  const paths = [
-    ...hostOrder.map((h) => resolve('..', `${h}-hooks`)),
-    resolve('../shared'),
-    resolve('../credentials'),
-    resolve('../local-setup'),
-    ...['proper-lockfile', 'graceful-fs', 'retry', 'proper-lockfile/node_modules/signal-exit'].map(
-      (name) => resolve('../../node_modules', name)
-    ),
-    resolve('../../node_modules/ignore'),
-    resolve('../../node_modules/smol-toml'),
-    resolve('../../node_modules/web-tree-sitter'),
-    // npm may hoist PostCSS; resolve it from the compiler that uses it.
-    dirname(
-      createRequire(resolve('../../node_modules/@vue/compiler-sfc/package.json')).resolve(
-        'postcss/package.json'
-      )
-    ),
-    ...[
-      'svelte',
-      '@jridgewell/remapping',
-      '@jridgewell/gen-mapping',
-      '@jridgewell/trace-mapping',
-      '@jridgewell/resolve-uri',
-      '@sveltejs/acorn-typescript',
-      '@types/estree',
-      'acorn',
-      'aria-query',
-      'axobject-query',
-      'clsx',
-      'devalue',
-      'esm-env',
-      'esrap',
-      'is-reference',
-      'locate-character',
-      'zimmerframe',
-      '@vue/compiler-core',
-      '@vue/compiler-sfc',
-      '@vue/compiler-dom',
-      '@vue/compiler-ssr',
-      '@vue/shared',
-      '@babel/parser',
-      '@babel/types',
-      '@babel/helper-string-parser',
-      '@babel/helper-validator-identifier',
-      'entities',
-      '@vue/compiler-core/node_modules/estree-walker',
-      'source-map-js',
-      'magic-string',
-      '@jridgewell/sourcemap-codec',
-      'nanoid',
-      'picocolors',
-    ].map((name) => resolve('../../node_modules', name)),
-  ];
-  // The Svelte closure adds 17 packages; four independent packs keep this fixed fixture bounded.
-  for (let offset = 0; offset < paths.length; offset += 4) {
+  const cli = JSON.parse(await readFile(resolve('../cli/package.json'), 'utf8')) as {
+    mnemonik: { hosts: Record<HostArtifact, HostPackagePin> };
+  };
+  const pins = structuredClone(cli.mnemonik.hosts);
+  // npm may install several versions of one package. Use the release pins
+  // to choose the exact local inputs before recomputing test tarball hashes.
+  const lock = JSON.parse(await readFile(resolve('../../package-lock.json'), 'utf8')) as {
+    packages: Record<string, { name?: string; version?: string; integrity?: string }>;
+  };
+  const locked = Object.entries(lock.packages);
+  const paths = new Map<string, { path: string; version: string }>();
+  for (const pin of Object.values(pins)) {
+    for (const { name, version, integrity } of pin.closure) {
+      const previous = paths.get(name);
+      if (previous && previous.version !== version)
+        throw new Error(`Conflicting host pins for ${name}`);
+      const match = locked.find(
+        ([key, pkg]) =>
+          pkg.version === version &&
+          (key.includes('node_modules/')
+            ? (key === `node_modules/${name}` || key.endsWith(`/node_modules/${name}`)) &&
+              pkg.integrity === integrity
+            : pkg.name === name)
+      );
+      if (!match) throw new Error(`No lockfile entry for host pin ${name}@${version}`);
+      paths.set(name, { path: resolve('../..', match[0]), version });
+    }
+  }
+  const inputs = [...paths.entries()];
+  // Bound concurrent npm packs across all four providers.
+  for (let offset = 0; offset < inputs.length; offset += 4) {
     await Promise.all(
-      paths.slice(offset, offset + 4).map(async (path) => {
+      inputs.slice(offset, offset + 4).map(async ([name, { path, version }]) => {
         const pkg = JSON.parse(await readFile(join(path, 'package.json'), 'utf8')) as {
           name: string;
           version: string;
         };
+        if (pkg.name !== name || pkg.version !== version) {
+          throw new Error(`Run npm ci to install ${name}@${version} at ${path}`);
+        }
         const { stdout } = await promisify(execFile)('npm', [
           'pack',
           path,
@@ -100,10 +78,6 @@ export async function packedHosts() {
       })
     );
   }
-  const cli = JSON.parse(await readFile(resolve('../cli/package.json'), 'utf8')) as {
-    mnemonik: { hosts: Record<HostArtifact, HostPackagePin> };
-  };
-  const pins = structuredClone(cli.mnemonik.hosts);
   for (const pin of Object.values(pins))
     for (const entry of pin.closure) {
       const pack = packs.get(entry.name)!;

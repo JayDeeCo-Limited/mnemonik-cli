@@ -49,7 +49,7 @@ describe('release-pinned host closures', () => {
     if (fixture) await rm(fixture.root, { recursive: true, force: true });
   });
 
-  it('is regenerated from the lockfile without ranges or dependency drift', async () => {
+  it('rebuilds and checks every hook in an isolated release workspace', async () => {
     // The generator rebuilds dist; other package suites pack the live workspace.
     const scratch = await mkdtemp(join(tmpdir(), 'host-closure-workspace-'));
     const liveArtifact = join(repo, 'packages/codex-hooks/dist/hook.js');
@@ -93,6 +93,11 @@ describe('release-pinned host closures', () => {
     } finally {
       await rm(scratch, { recursive: true, force: true });
     }
+    // The release check builds and packs all the workspaces. Use the same
+    // bound as packedHosts above, separate from the lockfile assertions.
+  }, 120_000);
+
+  it('is regenerated from the lockfile without ranges or dependency drift', async () => {
     const lock = JSON.parse(await readFile(join(repo, 'package-lock.json'), 'utf8')) as {
       packages: Record<string, { name?: string; version?: string; integrity?: string }>;
     };
@@ -177,7 +182,9 @@ describe('release-pinned host closures', () => {
           ) ||
             Object.entries(lock.packages).some(
               ([path, locked]) =>
-                path.endsWith(`node_modules/${entry.name}`) && locked.version === entry.version
+                path.endsWith(`node_modules/${entry.name}`) &&
+                locked.version === entry.version &&
+                locked.integrity === entry.integrity
             )
         ).toBe(true);
       }

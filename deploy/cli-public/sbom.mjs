@@ -13,37 +13,55 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 
-// Give npm only the shipped dependency closure; monorepo dev workspace ranges are not SBOM inputs.
-export function sbom(workspace) {
-  const scratch = mkdtempSync(join(tmpdir(), 'mnemonik-sbom-'));
-  const versions = new Map();
-  const visit = (source, target) => {
-    const pkg = JSON.parse(readFileSync(join(source, 'package.json')));
-    delete pkg.devDependencies;
-    delete pkg.scripts;
-    mkdirSync(target, { recursive: true });
-    writeFileSync(join(target, 'package.json'), JSON.stringify(pkg));
-    for (const name of Object.keys(pkg.dependencies ?? {})) {
-      let parent = realpathSync(source);
-      while (!existsSync(join(parent, 'node_modules', name, 'package.json'))) {
-        const next = dirname(parent);
-        if (next === parent) throw Error(`Missing SBOM dependency ${name}`);
-        parent = next;
+// Resolve each edge from its consumer. A top-level install may be for an
+// unrelated tool. Both the scanner and its inventory need this same graph.
+export function runtimePackages(workspace, root = process.cwd()) {
+  const repo = realpathSync(root);
+  const packages = new Map();
+  const visit = (source, name) => {
+    const directory = realpathSync(source);
+    if (
+      !directory.startsWith(repo + sep) ||
+      (!name.startsWith('@mnemonik/') && relative(source, directory) !== '')
+    )
+      throw Error(`Unexpected runtime package location for ${name}`);
+    const pkg = JSON.parse(readFileSync(join(directory, 'package.json')));
+    if (pkg.name !== name) throw Error(`Expected ${name} at ${directory}`);
+    const previous = packages.get(name);
+    if (previous) {
+      if (previous.pkg.version !== pkg.version)
+        throw Error(`SBOM needs nested versions for ${name}`);
+      return;
+    }
+    packages.set(name, { directory, pkg });
+    for (const dependency of Object.keys(pkg.dependencies ?? {})) {
+      let parent = directory;
+      while (!existsSync(join(parent, 'node_modules', dependency, 'package.json'))) {
+        if (parent === repo || dirname(parent) === parent)
+          throw Error(`Missing SBOM dependency ${dependency}`);
+        parent = dirname(parent);
       }
-      const dependency = join(parent, 'node_modules', name);
-      const version = JSON.parse(readFileSync(join(dependency, 'package.json'))).version;
-      if (versions.has(name)) {
-        if (versions.get(name) !== version) throw Error(`SBOM needs nested versions for ${name}`);
-        continue;
-      }
-      versions.set(name, version);
-      visit(dependency, join(scratch, 'node_modules', name));
+      visit(join(parent, 'node_modules', dependency), dependency);
     }
   };
+  visit(join(repo, 'packages', workspace), `@mnemonik/${workspace}`);
+  return packages;
+}
+
+// Give npm only the shipped dependency closure. Preserve deterministic CLI output.
+export function sbom(workspace) {
+  const scratch = mkdtempSync(join(tmpdir(), 'mnemonik-sbom-'));
   try {
-    visit(resolve('packages', workspace), scratch);
+    for (const [name, { pkg }] of runtimePackages(workspace)) {
+      const target =
+        name === `@mnemonik/${workspace}` ? scratch : join(scratch, 'node_modules', name);
+      delete pkg.devDependencies;
+      delete pkg.scripts;
+      mkdirSync(target, { recursive: true });
+      writeFileSync(join(target, 'package.json'), JSON.stringify(pkg));
+    }
     const document = JSON.parse(
       execFileSync(
         process.platform === 'win32' ? 'npm.cmd' : 'npm',
