@@ -37,7 +37,7 @@ jobs:
           node -e "const p=require('./pack.json')[0],m=require('./release-manifest.json'),e=m.packages?.['@mnemonik/cli']; if(m.schemaVersion!==1||m.version!==p.version||e?.version!==p.version||e.integrity!==p.integrity) process.exit(1)"
           sha256sum "$tgz" > cli-digests.txt
           MNEMONIK_STATE_DIR="$RUNNER_TEMP/cli-state" npm exec --yes --cache "$RUNNER_TEMP/cli-cache" --package "./$tgz" -- mnemonik --help
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: cli-release-evidence
           path: |
