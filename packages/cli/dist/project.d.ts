@@ -1,6 +1,6 @@
 import type { Readable } from 'node:stream';
 import type { createCredentialAdapter } from '@mnemonik/credentials';
-import { type ExecutorDependencies, type EnsureOptions, type Owner, type SetupResult } from '@mnemonik/local-setup';
+import { type ConfirmSetupPlan, type ExecutorDependencies, type EnsureOptions, type Owner, type SetupResult } from '@mnemonik/local-setup';
 import { resolveProjectIdentity, type ProjectIdentityResolution, type RepositoryFingerprint } from '@mnemonik/shared';
 import type { Output } from './output.js';
 import { type CliIssueContext } from './transport/server.js';
@@ -13,7 +13,7 @@ export interface ProjectExecutor {
         namedRoot?: boolean;
     }): Promise<ProjectIdentityResolution>;
     ensureProject(options: EnsureOptions): Promise<SetupResult>;
-    stage(options: EnsureOptions): Promise<SetupResult>;
+    stage(options: EnsureOptions, confirm?: ConfirmSetupPlan): Promise<SetupResult>;
     apply(options: EnsureOptions): Promise<SetupResult>;
     rollback(options: EnsureOptions): Promise<SetupResult>;
 }
@@ -26,6 +26,8 @@ export declare function answerCommands(actions: readonly string[], root: string,
         projectId: string;
     }>;
     projectId?: string;
+    confirmMismatch?: boolean;
+    replace?: boolean;
 }): Array<{
     action: string;
     command: string;
@@ -73,13 +75,6 @@ export interface RealProjectRuntimeOptions {
     deadline?: number;
 }
 export declare function repositoryFingerprint(root: string): Promise<RepositoryFingerprint | null>;
-/**
- * What the CLI tells the server about a folder it is setting up: the device
- * binding, the folder's identity file, and a Git fingerprint only when the
- * folder is the top of its own repository (the hooks' rule). A plain subfolder
- * of a repository would otherwise send the enclosing repository's remote and
- * be taken for that repository's project.
- */
 export declare function rootIssueContext(root: string, dependencies: {
     hmacRootBinding(version: 1, root: string): Promise<{
         version: 1;
@@ -95,6 +90,7 @@ export declare function createRealProjectRuntime(options?: RealProjectRuntimeOpt
     transport: {
         issueSetupRequest(input: import("@mnemonik/local-setup").Evidence & {
             projectId?: string;
+            replace?: true;
         }): Promise<import("@mnemonik/local-setup").SetupRequired | import("@mnemonik/local-setup").ActionRequired | import("@mnemonik/local-setup").Complete>;
         consumeSetupRequest(input: import("@mnemonik/local-setup").ConsumeInput): Promise<import("@mnemonik/local-setup").Complete | import("@mnemonik/local-setup").ActionRequired>;
         getCliBearer: () => Promise<string | {

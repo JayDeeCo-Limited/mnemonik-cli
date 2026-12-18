@@ -28,10 +28,13 @@ export function answerCommands(actions, root, details = {}) {
                 action,
                 command: linkFlags(candidate.projectId, ''),
             }));
-        if (action === 'confirm_mismatch' && details.projectId)
-            return [{ action, command: linkFlags(details.projectId, ' --confirm-mismatch') }];
-        if (action === 'replace' && details.projectId)
-            return [{ action, command: linkFlags(details.projectId, ' --replace') }];
+        if ((action === 'confirm_mismatch' || action === 'replace') && details.projectId) {
+            // Keep the other choice on a retry for this same project.
+            const confirm = action === 'confirm_mismatch' || details.confirmMismatch;
+            const replace = action === 'replace' || details.replace;
+            const extra = (confirm ? ' --confirm-mismatch' : '') + (replace ? ' --replace' : '');
+            return [{ action, command: linkFlags(details.projectId, extra) }];
+        }
         return [];
     });
 }
@@ -71,6 +74,8 @@ const refusalReasons = {
     unknown_version: 'Its project file was written by a newer version of Mnemonik.',
     identity_too_large: 'Its project file is too large to keep a copy of.',
     identity_changed: 'Its project file changed while Mnemonik was working.',
+    repository_changed: 'The project folder or its Git remote changed during confirmation.',
+    setup_plan_changed: 'The folder or proposed project changed during confirmation.',
     operation_context_changed: 'Another Mnemonik command is part-way through connecting it.',
     rollback_in_progress: 'An undo of an earlier setup is still running for that folder.',
     operation_rolled_back: 'An earlier setup of that folder was undone.',
@@ -104,6 +109,8 @@ const refusalSteps = {
     fingerprint_mismatch: 'Run mnemonik project link <project id> --confirm-mismatch in that folder to connect it anyway.',
     confirmation_required: 'Run mnemonik project setup in that folder to confirm it.',
     identity_changed: AGAIN,
+    repository_changed: 'Check the folder and Git remote, then run the link command again.',
+    setup_plan_changed: 'Run mnemonik project setup again to review the new plan.',
     operation_context_changed: 'Run mnemonik project setup --cancel in that folder, then run the command again.',
     rollback_in_progress: 'Wait for it to finish, then run the command again.',
     operation_rolled_back: 'Run mnemonik project setup in that folder to set it up again.',
@@ -186,22 +193,20 @@ export async function repositoryFingerprint(root) {
         }
         : null;
 }
-/**
- * What the CLI tells the server about a folder it is setting up: the device
- * binding, the folder's identity file, and a Git fingerprint only when the
- * folder is the top of its own repository (the hooks' rule). A plain subfolder
- * of a repository would otherwise send the enclosing repository's remote and
- * be taken for that repository's project.
- */
+// Git in a plain subproject reports the parent's remote. Use the same root
+// rule for status, the link prompt and the evidence sent during setup.
+function projectFingerprint(root, resolution, read = repositoryFingerprint) {
+    return resolution.kind !== 'git_unavailable' && resolution.repository.kind === 'git'
+        ? read(root)
+        : null;
+}
 export async function rootIssueContext(root, dependencies) {
     const [binding, resolution] = await Promise.all([
         dependencies.hmacRootBinding(1, root),
         // The root is already chosen: read its own identity file, not a parent's.
         dependencies.resolveIdentity(root, { namedRoot: true }),
     ]);
-    const fingerprint = resolution.kind !== 'git_unavailable' && resolution.repository.kind === 'git'
-        ? await (dependencies.fingerprint ?? repositoryFingerprint)(root)
-        : null;
+    const fingerprint = await projectFingerprint(root, resolution, dependencies.fingerprint);
     const evidence = {
         deviceRootContext: {
             algorithmVersion: binding.version,
@@ -330,14 +335,13 @@ async function selectedOwner(explicit, bearer, transport) {
         return parsed;
     return (await transport?.getDefaultOwner(bearer)) ?? 'personal';
 }
-function showPlan(output, plan) {
+function showPlan(output, root, owner) {
     output.line('Project plan');
-    output.line(`  Root: ${plan.root}`);
-    output.line(`  Owner: ${ownerLabel(plan.owner)}`);
-    output.line(`  Candidates: ${plan.candidates.length ? JSON.stringify(plan.candidates) : 'none'}`);
+    output.line(`  Root: ${root}`);
+    output.line(`  Owner for new projects: ${ownerLabel(owner)}`);
 }
-function showResult(output, json, result, root, owner, record) {
-    if (json)
+function showResult(output, input, result, root, owner, record) {
+    if (input.json)
         output.json({
             ...record,
             status: result.status,
@@ -355,6 +359,8 @@ function showResult(output, json, result, root, owner, record) {
                             ? result.candidates
                             : undefined,
                         projectId: record.projectId ?? undefined,
+                        confirmMismatch: input.confirmMismatch,
+                        replace: input.replace,
                     }),
                 }
                 : {}),
@@ -401,7 +407,7 @@ async function finish(deps, input, result, root, reason, owner, beforeHash) {
         return 0;
     }
     if (result.status !== 'done') {
-        showResult(deps.output, input.json, result, root, owner, record);
+        showResult(deps.output, input, result, root, owner, record);
         return 3;
     }
     if (input.json)
@@ -429,7 +435,7 @@ async function statusCommand(input, deps) {
     });
     const bearer = await deps.getCliBearer?.();
     const server = projectId && bearer && deps.transport
-        ? await deps.transport.readProjectState(projectId, bearer, await repositoryFingerprint(root))
+        ? await deps.transport.readProjectState(projectId, bearer, await projectFingerprint(root, resolution))
         : undefined;
     const savedExecutorState = await readExecutorState(root, deps.stateDir);
     const executorState = !reachable && savedExecutorState ? 'unreachable' : savedExecutorState;
@@ -454,7 +460,9 @@ async function statusCommand(input, deps) {
             : humanReason('project_setup_required'));
         if (!reachable)
             deps.output.line('Reachability: unreachable');
-        if (server && server.state !== 'access')
+        if (server?.state === 'mismatch')
+            deps.output.line('The Git remote differs from the one this project was set up with.');
+        else if (server && server.state !== 'access')
             deps.output.line(humanReason(server.state));
         if (executorState && executorState !== 'done' && executorState !== 'unreachable')
             deps.output.line(humanReason(executorState));
@@ -524,41 +532,26 @@ async function runProjectCommandInner(input, deps, prompts) {
     };
     if (input.command === 'setup') {
         if ((input.nonInteractive || input.json) && !input.apply) {
-            if (!input.json)
-                showPlan(deps.output, {
-                    root: decision.root,
-                    reason: decision.reason,
-                    owner,
-                    candidates: [],
-                });
+            if (!input.json) {
+                showPlan(deps.output, decision.root, owner);
+                deps.output.line('  Existing projects have not been checked.');
+            }
             return finishRequired(deps, input, decision.root, decision.reason, owner, 'apply_required', ['rerun_with_apply', 'cancel'], { decisionReason: decision.reason, candidates: [] });
         }
         if (!input.nonInteractive && !input.json) {
             const beforeHash = await identityHash(decision.root);
-            const preview = await executor.stage({ ...base, allowCreate: false });
-            const candidates = 'candidates' in preview && Array.isArray(preview.candidates) ? preview.candidates : [];
-            showPlan(deps.output, {
-                root: decision.root,
-                reason: decision.reason,
-                owner,
-                candidates,
+            const staged = await executor.stage(base, async ({ root, projectId, displayName }) => {
+                showPlan(deps.output, root, owner);
+                if (projectId) {
+                    const project = displayName ? `${displayName} (${projectId})` : projectId;
+                    deps.output.line(`  Link this folder to existing project ${project}.`);
+                }
+                else {
+                    deps.output.line('  Create a new project. No existing project matched.');
+                }
+                return prompts.confirm('Apply?');
             });
-            const canContinue = preview.status === 'staged' ||
-                (preview.status === 'project_setup_required' &&
-                    preview.state === 'missing' &&
-                    preview.allowedActions.includes('create'));
-            if (!canContinue) {
-                return finish(deps, input, preview, decision.root, decision.reason, owner, beforeHash);
-            }
-            if (!(await prompts.confirm('Apply?')))
-                return finishRequired(deps, input, decision.root, decision.reason, owner, 'cancelled', [
-                    'cancel',
-                ]);
-            const result = preview.status === 'staged'
-                ? await executor.apply(base)
-                : await executor
-                    .stage(base)
-                    .then(async (staged) => (staged.status === 'staged' ? executor.apply(base) : staged));
+            const result = staged.status === 'staged' ? await executor.apply(base) : staged;
             return finish(deps, input, result, decision.root, decision.reason, owner, beforeHash);
         }
     }
@@ -567,7 +560,8 @@ async function runProjectCommandInner(input, deps, prompts) {
             return finishRequired(deps, input, decision.root, decision.reason, owner, 'invalid_project_id', ['provide_project_uuid', 'cancel']);
         if (!deps.transport)
             return finishRequired(deps, input, decision.root, decision.reason, owner, 'status_unavailable', ['retry', 'cancel']);
-        const server = await deps.transport.readProjectState(input.projectId, bearer, await repositoryFingerprint(decision.root));
+        const fingerprint = await projectFingerprint(decision.root, resolution);
+        const server = await deps.transport.readProjectState(input.projectId, bearer, fingerprint);
         if (server.state === 'mismatch') {
             if (!input.confirmMismatch &&
                 (input.nonInteractive ||
@@ -575,6 +569,8 @@ async function runProjectCommandInner(input, deps, prompts) {
                     !(await prompts.confirm("This folder's Git remote differs from the project's. Link anyway?")))) {
                 return finishRequired(deps, input, decision.root, decision.reason, owner, 'fingerprint_mismatch', ['confirm_mismatch', 'cancel']);
             }
+            if (fingerprint)
+                base.confirmedMismatch = { root: decision.root, fingerprint };
         }
         else if (server.state !== 'access') {
             return finishRequired(deps, input, decision.root, decision.reason, owner, server.state, server.allowedActions ?? []);

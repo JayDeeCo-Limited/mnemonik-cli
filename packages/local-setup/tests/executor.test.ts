@@ -623,7 +623,7 @@ describe('durable local setup', () => {
           const before = await readFile(mainFile);
           const issueSetupRequest = vi.fn(async () => ({
             status: 'complete' as const,
-            projectId,
+            projectId: resolved.identity.projectId,
             displayName: 'repo',
           }));
           const executor = createProjectSetupExecutor({
@@ -640,7 +640,10 @@ describe('durable local setup', () => {
             expect(await readdir(f.stateDir).catch(() => [])).toEqual([]);
           } else {
             expect(result).toMatchObject({ status: 'done', root: resolved.root });
-            expect(JSON.parse(await readFile(mainFile, 'utf8')).projectId).toBe(projectId);
+            expect(JSON.parse(await readFile(mainFile, 'utf8'))).toMatchObject({
+              projectId: resolved.identity.projectId,
+              projectName: 'repo',
+            });
           }
           expect(await readFile(linkedFile)).toEqual(linkedBefore);
           return resolved;
@@ -848,6 +851,90 @@ describe('durable local setup', () => {
     expect(JSON.stringify(await f.record())).not.toContain(response.requestId);
   });
 
+  it('asks outside the lock and leaves no receipt or setup record on refusal', async () => {
+    const f = await fixture();
+    await writeFile(f.file, existing);
+    f.resolver.resolution = {
+      kind: 'ok',
+      root: f.root,
+      repository: { kind: 'plain', root: f.root },
+      nested: [],
+      identity: JSON.parse(existing.toString()),
+    };
+    f.transport.issueSetupRequest.mockResolvedValue({
+      status: 'project_setup_required',
+      state: 'confirmation_required',
+      allowedActions: ['link', 'cancel'],
+      candidates: [{ projectId, displayName: 'repo' }],
+      requestId: randomUUID(),
+    });
+    const executor = createProjectSetupExecutor(f.deps);
+    const declined = await executor.stage(f.options, async (plan) => {
+      expect(plan).toEqual({ root: f.root, projectId, displayName: 'repo' });
+      expect(await readdir(join(f.stateDir, 'project-setup'))).toEqual([]);
+      return false;
+    });
+    expect(declined).toMatchObject({ status: 'ACTION_REQUIRED', state: 'cancelled' });
+    expect(f.transport.consumeSetupRequest).not.toHaveBeenCalled();
+    expect(await readFile(f.file)).toEqual(existing);
+    await expect(f.record()).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(await executor.stage(f.options, async () => true)).toMatchObject({
+      status: 'staged',
+      projectId,
+    });
+    expect(f.transport.consumeSetupRequest).toHaveBeenCalledOnce();
+  });
+
+  it.each(['remote', 'file', 'folder'])(
+    'checks the %s again before acting on an approved creation',
+    async (change) => {
+      const f = await fixture();
+      let changed = false;
+      const executor = createProjectSetupExecutor({
+        ...f.deps,
+        bindContext: async () => ({
+          ...evidence,
+          repositoryFingerprint: changed ? evidence.deviceRootContext : null,
+        }),
+      });
+      const result = await executor.stage(f.options, async (plan) => {
+        expect(plan.projectId).toBeUndefined();
+        if (change === 'remote') changed = true;
+        if (change === 'file') await writeFile(f.file, existing);
+        if (change === 'folder') {
+          const other = join(f.root, 'other');
+          await mkdir(other);
+          f.resolver.resolution = {
+            kind: 'absent',
+            root: other,
+            repository: { kind: 'plain', root: other },
+            nested: [],
+          };
+        }
+        return true;
+      });
+      expect(result).toMatchObject({ status: 'ACTION_REQUIRED', state: 'setup_plan_changed' });
+      expect(f.transport.issueSetupRequest).toHaveBeenCalledOnce();
+      expect(f.transport.consumeSetupRequest).not.toHaveBeenCalled();
+      expect(await readFile(f.file).catch(() => null)).toEqual(change === 'file' ? existing : null);
+    }
+  );
+
+  it('never creates a project if an approved match disappeared', async () => {
+    const f = await fixture();
+    f.transport.issueSetupRequest.mockResolvedValueOnce({
+      status: 'complete',
+      projectId,
+      displayName: 'repo',
+    });
+    const result = await createProjectSetupExecutor(f.deps).stage(f.options, async (plan) => {
+      expect(plan.projectId).toBe(projectId);
+      return true;
+    });
+    expect(result).toMatchObject({ status: 'ACTION_REQUIRED', state: 'setup_plan_changed' });
+    expect(f.transport.consumeSetupRequest).not.toHaveBeenCalled();
+  });
+
   it('records an explicit link intent, consumes link, and can roll replacement back', async () => {
     const f = await fixture();
     await writeFile(f.file, existing);
@@ -890,12 +977,13 @@ describe('durable local setup', () => {
     expect(await readFile(f.file)).toEqual(existing);
   });
 
-  it('never consumes a fingerprint mismatch for an explicit link intent', async () => {
+  it('does not treat a link intent alone as approval of a fingerprint mismatch', async () => {
     const f = await fixture();
     const mismatch = {
       status: 'project_setup_required' as const,
       state: 'fingerprint_mismatch',
       allowedActions: ['link', 'cancel'],
+      candidates: [{ projectId, displayName: 'repo' }],
       requestId: randomUUID(),
     };
     f.transport.issueSetupRequest.mockResolvedValue(mismatch);
@@ -908,6 +996,79 @@ describe('durable local setup', () => {
     expect(f.transport.consumeSetupRequest).not.toHaveBeenCalled();
     expect(await readFile(f.file).catch(() => null)).toBeNull();
   });
+
+  it('refuses a different UUID even if the server reports a completed link', async () => {
+    const f = await fixture();
+    f.transport.issueSetupRequest.mockResolvedValueOnce({
+      status: 'complete',
+      projectId: randomUUID(),
+      displayName: 'other',
+    });
+    expect(
+      await createProjectSetupExecutor(f.deps).stage({
+        cwd: f.root,
+        allowCreate: false,
+        intent: { action: 'link', projectId },
+      })
+    ).toMatchObject({ status: 'ACTION_REQUIRED', state: 'invalid_server_result' });
+    await expect(readFile(f.file)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('checks the offered project and never saves mismatch approval for a retry', async () => {
+    const f = await fixture();
+    const fingerprint = { algorithmVersion: 1 as const, hash: 'b'.repeat(64) };
+    const executor = createProjectSetupExecutor({
+      ...f.deps,
+      bindContext: async () => ({ ...evidence, repositoryFingerprint: fingerprint }),
+    });
+    const options = {
+      ...f.options,
+      allowCreate: false,
+      intent: { action: 'link' as const, projectId },
+    };
+    const mismatch = {
+      status: 'project_setup_required' as const,
+      state: 'fingerprint_mismatch',
+      allowedActions: ['link', 'cancel'],
+      candidates: [{ projectId: randomUUID(), displayName: 'other' }],
+      requestId: randomUUID(),
+    };
+    f.transport.issueSetupRequest.mockResolvedValue(mismatch);
+    expect(
+      await executor.stage({ ...options, confirmedMismatch: { root: f.root, fingerprint } })
+    ).toBe(mismatch);
+    expect(await f.record()).not.toHaveProperty('confirmedMismatch');
+    expect((await f.record()).intent).toEqual(options.intent);
+    mismatch.candidates = [{ projectId, displayName: 'repo' }];
+    expect(await executor.stage(options)).toBe(mismatch);
+    expect(f.transport.consumeSetupRequest).not.toHaveBeenCalled();
+  });
+
+  it.each(['changed', 'removed'])(
+    'stops when a confirmed remote is %s before staging',
+    async (change) => {
+      const f = await fixture();
+      const fingerprint = { algorithmVersion: 1 as const, hash: 'b'.repeat(64) };
+      const executor = createProjectSetupExecutor({
+        ...f.deps,
+        bindContext: async () => ({
+          ...evidence,
+          repositoryFingerprint:
+            change === 'removed' ? null : { ...fingerprint, hash: 'c'.repeat(64) },
+        }),
+      });
+      expect(
+        await executor.stage({
+          ...f.options,
+          allowCreate: false,
+          intent: { action: 'link', projectId },
+          confirmedMismatch: { root: f.root, fingerprint },
+        })
+      ).toMatchObject({ status: 'ACTION_REQUIRED', state: 'repository_changed' });
+      expect(f.transport.issueSetupRequest).not.toHaveBeenCalled();
+      expect(f.transport.consumeSetupRequest).not.toHaveBeenCalled();
+    }
+  );
 
   it.each(['stage', 'apply'] as const)(
     'rollback after %s restores exact before-state and retains remote UUID',

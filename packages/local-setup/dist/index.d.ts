@@ -1,5 +1,5 @@
 import type { resolveProjectIdentity } from '@mnemonik/shared';
-import { type Evidence, type SetupTransport, type EnsureOptions, type SetupResult, type SetupCancelled, type Owner } from './contracts.js';
+import { type ConfirmSetupPlan, type Evidence, type SetupTransport, type EnsureOptions, type SetupResult, type SetupCancelled, type Owner } from './contracts.js';
 import { type Fault } from './storage.js';
 export * from './contracts.js';
 export * from './windowsPath.js';
@@ -59,7 +59,7 @@ export interface ExecutorDependencies {
 }
 export declare function createProjectSetupExecutor(deps: ExecutorDependencies): {
     ensureProject: (options: EnsureOptions) => Promise<SetupResult>;
-    stage: (options: EnsureOptions) => Promise<SetupResult>;
+    stage: (options: EnsureOptions, confirm?: ConfirmSetupPlan) => Promise<SetupResult>;
     apply: (options: EnsureOptions) => Promise<SetupResult>;
     rollback: (options: EnsureOptions) => Promise<SetupResult>;
     cancel: (options: EnsureOptions) => Promise<SetupCancelled>;

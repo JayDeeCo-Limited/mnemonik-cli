@@ -11,6 +11,7 @@ import { resolveProjectIdentity, type ProjectIdentityResolution } from '@mnemoni
 import { connectedProjectsMessage, projectExecutor } from '../src/project.js';
 import { evaluateRoot } from '../src/project/eligibility.js';
 import { runCli, type CliDependencies } from '../src/router.js';
+import { createServerTransport } from '../src/transport/server.js';
 
 const exec = promisify(execFile);
 const dirs: string[] = [];
@@ -148,6 +149,16 @@ describe('native Windows project root eligibility', () => {
 });
 
 describe('project init', () => {
+  it('creates immediately when nothing matches, without a setup prompt', async () => {
+    const f = await baseFixture();
+    await gitRoot(f.root);
+    expect(await runCli(['project', 'init'], commandDeps(f, { input: 'no\n' }))).toBe(0);
+    expect(f.stdout.text).not.toContain('Apply?');
+    expect(JSON.parse(await readFile(join(f.root, '.mnemonik.json'), 'utf8')).projectId).toBe(
+      projectId
+    );
+  });
+
   it.each([
     ['home_directory', 'home'],
     ['temporary_directory', 'temp'],
@@ -419,7 +430,15 @@ describe('project link and setup', () => {
         first
       )
     ).toBe(3);
-    expect(JSON.parse(f.stdout.text)).toMatchObject({ state: 'identity_exists' });
+    expect(JSON.parse(f.stdout.text)).toMatchObject({
+      state: 'identity_exists',
+      commands: expect.arrayContaining([
+        {
+          action: 'replace',
+          command: `mnemonik project link ${projectId} ${f.root} --confirm-mismatch --replace --non-interactive --apply`,
+        },
+      ]),
+    });
 
     f.stdout.text = '';
     expect(
@@ -448,6 +467,42 @@ describe('project link and setup', () => {
       intent,
     });
     expect(await readFile(join(f.root, '.mnemonik.json'))).toEqual(before);
+  });
+
+  it('does not check a plain subproject against the enclosing repository remote', async () => {
+    const f = await baseFixture();
+    await gitRoot(f.root);
+    await exec('git', ['remote', 'add', 'origin', 'git@github.com:example/parent.git'], {
+      cwd: f.root,
+    });
+    const sub = join(f.root, 'child');
+    await mkdir(sub);
+    const deps = commandDeps(f);
+    expect(await runCli(['project', 'link', projectId, sub, '--json'], deps)).toBe(0);
+    expect(deps.projectTransport!.readProjectState).toHaveBeenCalledWith(
+      projectId,
+      expect.any(String),
+      null
+    );
+  });
+
+  it('does not offer a mismatch override for an archived project', async () => {
+    const transport = createServerTransport({
+      fetch: async () =>
+        Response.json({
+          state: 'archived',
+          repositoryFingerprint: { algorithmVersion: 1, hash: 'a'.repeat(64) },
+        }),
+      issueContext: async () => {
+        throw new Error('unexpected setup request');
+      },
+    });
+    expect(
+      await transport.readProjectState(projectId, 'fixture', {
+        algorithmVersion: 1,
+        hash: 'b'.repeat(64),
+      })
+    ).toEqual({ state: 'archived' });
   });
 
   it('answers a waiting confirmation with --cancel, then a fresh setup proceeds', async () => {
@@ -545,6 +600,51 @@ describe('project link and setup', () => {
     expect(await commandRecords(f.stateDir)).toHaveLength(1);
   });
 
+  it('identifies the matched project before asking, even when the user declines', async () => {
+    const f = await baseFixture();
+    await gitRoot(f.root);
+    const transport: SetupTransport = {
+      issueSetupRequest: async () => ({ status: 'complete', projectId, displayName: 'repo' }),
+      consumeSetupRequest: vi.fn(),
+    };
+    const deps = commandDeps(f, { transport, input: 'no\n' });
+    expect(await runCli(['project', 'setup'], deps)).toBe(3);
+    const plan = f.stdout.text.split('Apply?')[0]!;
+    expect(plan).toContain(`Link this folder to existing project repo (${projectId})`);
+    expect(plan).not.toContain('Candidates: none');
+    expect(f.stdout.text).toContain('Apply?');
+    expect(transport.consumeSetupRequest).not.toHaveBeenCalled();
+    await expect(stat(join(f.root, '.mnemonik.json'))).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(await readdir(join(f.stateDir, 'project-setup'))).toEqual([]);
+    // Declining a suggestion leaves the choice open, even in a new process.
+    expect(await runCli(['project', 'link', otherId], commandDeps(f))).toBe(0);
+    expect(JSON.parse(await readFile(join(f.root, '.mnemonik.json'), 'utf8')).projectId).toBe(
+      otherId
+    );
+  });
+
+  it('stops if a new match appears while the creation prompt is open', async () => {
+    const f = await baseFixture();
+    await gitRoot(f.root);
+    const transport: SetupTransport = {
+      issueSetupRequest: vi
+        .fn()
+        .mockResolvedValueOnce({
+          status: 'project_setup_required',
+          state: 'missing',
+          allowedActions: ['create', 'cancel'],
+          requestId: randomUUID(),
+        })
+        .mockResolvedValue({ status: 'complete', projectId, displayName: 'repo' }),
+      consumeSetupRequest: vi.fn(),
+    };
+    expect(await runCli(['project', 'setup'], commandDeps(f, { transport }))).toBe(3);
+    expect(f.stdout.text).toContain('Create a new project');
+    expect(f.stdout.text).toContain('changed during confirmation');
+    expect(transport.consumeSetupRequest).not.toHaveBeenCalled();
+    await expect(stat(join(f.root, '.mnemonik.json'))).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
   it('asks only about the setup plan for a folder without Git', async () => {
     const f = await baseFixture();
     const resolution = {
@@ -557,6 +657,10 @@ describe('project link and setup', () => {
     expect(await runCli(['project', 'setup'], deps)).toBe(0);
     expect(f.stdout.text).not.toContain('Use non-git folder');
     expect(f.stdout.text).toContain('Project plan');
+    expect(f.stdout.text.split('Apply?')[0]).toContain(
+      'Create a new project. No existing project matched.'
+    );
+    expect(f.stdout.text).not.toContain('Candidates: none');
     expect(f.stdout.text).toContain('Apply?');
   });
 });

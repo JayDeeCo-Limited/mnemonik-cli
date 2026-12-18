@@ -156,10 +156,10 @@ Usage: mnemonik project <subcommand> [options]
 
 Subcommands
   status [path]               Show which project this folder belongs to.
-  init [path]                 Make this folder a new project in your account.
+  init [path]                 Use a matching project or create one immediately.
   link <project-id> [path]    Make this folder belong to an existing project.
-  setup [path]                Connect this folder, using a matching project
-                              or creating one.
+  setup [path]                Review the match or proposed new project before
+                              connecting this folder.
   delete [id or name]         Delete a project and everything in it.
   ensure                      For agents: connect this folder, creating a
                               project if needed, and print the result.
@@ -186,9 +186,9 @@ Example
     ],
     [
         'project init',
-        `Make this folder a new project in your account and write its .mnemonik.json
-file. Use it when a folder was never connected. Asks first unless you pass
---apply.
+        `Connect this folder to a matching project and write .mnemonik.json.
+If no project matches, init creates one without asking. To review the
+choice first, run mnemonik project setup.
 
 Usage: mnemonik project init [path] [options]
 
@@ -199,8 +199,7 @@ Arguments
 
 Options
   --apply                     Make the change. Required with --non-interactive.
-  --owner <account-id>        Create the project under another account you
-                              belong to.
+  --owner <owner>             For a new project, use personal or team:<team-id>.
 
 Example
   mnemonik project init --apply
@@ -232,9 +231,8 @@ Example
     ],
     [
         'project setup',
-        `Show what connecting this folder to a project would do, then do it: use an
-existing project that matches, or create one. install and add run this for
-you; use it directly when a folder was never connected. Asks first.
+        `Review which project matches this folder or see if a new one would be
+created. In an interactive session, answer yes to connect the folder.
 
 Usage: mnemonik project setup [path] [options]
 
@@ -244,7 +242,7 @@ Arguments
                               current folder belongs to.
 
 Options
-  --owner <team-or-user>      Create the project under this owner.
+  --owner <owner>             For a new project, use personal or team:<team-id>.
   --apply                     Make the changes. Required with
                               --non-interactive or --json.
   --cancel                    Cancel a setup that is waiting for an answer,

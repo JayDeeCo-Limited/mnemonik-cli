@@ -43,13 +43,16 @@ const recordedCandidate = (remote, root, state) => ({
     ],
 });
 export function createProjectSetupExecutor(deps) {
-    async function execute(options, mode) {
+    async function execute(options, mode, review) {
+        const previewOnly = typeof review === 'function';
+        const approved = previewOnly ? undefined : review;
         let resolution = await deps.resolver.resolveProjectIdentity(options.cwd, options);
         if (resolution.kind !== 'ok' && resolution.kind !== 'absent')
             return actionRequired(resolution.kind);
         const root = await realpath(resolution.root);
         const path = recordPath(root, deps.stateDir);
-        return withLock(path, deps.waitMs ?? 60_000, async (assertOwned) => {
+        const waitMs = deps.waitMs ?? 60_000;
+        const attempt = await withLock(path, waitMs, async (assertOwned) => {
             // The lock was acquired after resolving. Detect a changed identity/root before using it.
             const fresh = await deps.resolver.resolveProjectIdentity(options.cwd, options);
             if (fresh.kind !== 'ok' && fresh.kind !== 'absent')
@@ -60,6 +63,8 @@ export function createProjectSetupExecutor(deps) {
             const file = join(root, '.mnemonik.json');
             const bytes = await readBytes(file);
             const diskHash = digest(bytes);
+            if (approved && (approved.root !== root || approved.diskHash !== diskHash))
+                return actionRequired('setup_plan_changed');
             const saved = await readBytes(path);
             const freshRecord = () => ({
                 schemaVersion: 1,
@@ -120,7 +125,9 @@ export function createProjectSetupExecutor(deps) {
                         !record.steps.rollback.started &&
                         resolution.kind === 'ok' &&
                         resolution.identity.projectId === record.remote?.projectId &&
-                        (!options.intent || options.intent.projectId === record.remote.projectId)) ||
+                        (!options.intent ||
+                            options.intent.projectId === record.remote.projectId ||
+                            options.intent.replace)) ||
                         (record.steps.rollback.complete && diskHash === record.before.hash))) {
                     record = freshRecord();
                     recordIsNew = true;
@@ -142,7 +149,7 @@ export function createProjectSetupExecutor(deps) {
                         recordIsNew = true;
                     }
                     else {
-                        if (record.ignored) {
+                        if (record.ignored && !previewOnly) {
                             delete record.ignored;
                             await atomicWrite(path, Buffer.from(JSON.stringify(record, null, 2) + '\n'), undefined, assertOwned);
                         }
@@ -166,6 +173,10 @@ export function createProjectSetupExecutor(deps) {
                 };
             let permissionStatus = 'private';
             const save = async () => {
+                // A suggestion must never take over an interrupted install or leave
+                // a new operation behind when the person declines or closes the CLI.
+                if (previewOnly)
+                    return;
                 permissionStatus = await atomicWrite(path, Buffer.from(JSON.stringify(record, null, 2) + '\n'), undefined, assertOwned);
             };
             const result = (status) => ({
@@ -233,6 +244,33 @@ export function createProjectSetupExecutor(deps) {
             if (record.steps.rollback.started)
                 return actionRequired(record.steps.rollback.complete ? 'operation_rolled_back' : 'rollback_in_progress');
             const evidence = await deps.bindContext(root);
+            if (approved && JSON.stringify(approved.evidence) !== JSON.stringify(evidence))
+                return actionRequired('setup_plan_changed');
+            // Review exactly the action the executor would take. No ID means
+            // creation, so even one new exact match calls for a fresh decision.
+            const reviewPlan = (projectId, displayName) => {
+                if (previewOnly)
+                    return {
+                        status: 'preview',
+                        root,
+                        diskHash,
+                        evidence,
+                        projectId,
+                        ...(validDisplayName(displayName) ? { displayName } : {}),
+                    };
+                if (approved && approved.projectId !== projectId)
+                    return actionRequired('setup_plan_changed');
+                return undefined;
+            };
+            // Recheck under the folder lock, before even an ordinary link can be issued.
+            // A changed or removed remote could otherwise take a different setup path.
+            const approval = options.confirmedMismatch;
+            if (approval &&
+                (approval.root !== root ||
+                    approval.fingerprint.algorithmVersion !==
+                        evidence.repositoryFingerprint?.algorithmVersion ||
+                    approval.fingerprint.hash !== evidence.repositoryFingerprint.hash))
+                return actionRequired('repository_changed');
             // A path-keyed journal can survive deletion of the repository it described.
             // When the identity file is gone, only a matching usable fingerprint may
             // authorize automatic reuse; otherwise the old UUID is display-only.
@@ -263,8 +301,13 @@ export function createProjectSetupExecutor(deps) {
                 record = { ...freshRecord(), ...(ignored ? { ignored } : {}) };
                 recordIsNew = true;
             }
+            if (record.remote) {
+                const review = reviewPlan(record.remote.projectId, record.remote.displayName);
+                if (review)
+                    return review;
+            }
             if (recordIsNew)
-                await save(); // Operation ID and before-state MUST be durable before any remote request.
+                await save(); // Persist the operation before any remote mutation.
             if (record.steps.identity.complete && mode === 'ensure' && record.remote) {
                 const validated = await deps.transport.issueSetupRequest({
                     ...evidence,
@@ -288,6 +331,9 @@ export function createProjectSetupExecutor(deps) {
                 const issued = await deps.transport.issueSetupRequest({
                     ...evidence,
                     ...(linkProjectId ? { projectId: linkProjectId } : {}),
+                    ...(options.intent?.replace && identity && identity.projectId !== linkProjectId
+                        ? { replace: true }
+                        : {}),
                 });
                 if (issued.status !== 'complete') {
                     const handled = await handleAccessResponse(issued);
@@ -301,9 +347,16 @@ export function createProjectSetupExecutor(deps) {
                 if (issued.status === 'complete')
                     remote = issued;
                 else if (linkProjectId &&
-                    issued.state === 'confirmation_required' &&
+                    (issued.state === 'confirmation_required' ||
+                        (issued.state === 'fingerprint_mismatch' &&
+                            options.intent?.action === 'link' &&
+                            approval &&
+                            issued.candidates?.some((candidate) => candidate.projectId === linkProjectId))) &&
                     issued.requestId &&
                     issued.allowedActions.includes('link')) {
+                    const review = reviewPlan(linkProjectId, issued.candidates?.find((c) => c.projectId === linkProjectId)?.displayName);
+                    if (review)
+                        return review;
                     remote = await deps.transport.consumeSetupRequest({
                         ...evidence,
                         requestId: issued.requestId,
@@ -322,6 +375,9 @@ export function createProjectSetupExecutor(deps) {
                         !options.allowCreate ||
                         !issued.allowedActions.includes('create'))
                         return issued;
+                    const review = reviewPlan();
+                    if (review)
+                        return review;
                     remote = await deps.transport.consumeSetupRequest({
                         ...evidence,
                         requestId: issued.requestId,
@@ -338,8 +394,14 @@ export function createProjectSetupExecutor(deps) {
                 // Hook credentials also import local-setup. Keep the full shared
                 // catalog (including code parsers) out of every hook's startup.
                 const { isCanonicalUuid } = await import('@mnemonik/shared/project-identity-file');
-                if (!isCanonicalUuid(remote.projectId))
+                if (!isCanonicalUuid(remote.projectId) ||
+                    (linkProjectId && remote.projectId !== linkProjectId))
                     return actionRequired('invalid_server_result');
+                if (issued.status === 'complete') {
+                    const review = reviewPlan(remote.projectId, remote.displayName);
+                    if (review)
+                        return review;
+                }
                 record.remote = {
                     projectId: remote.projectId,
                     ...(validDisplayName(remote.displayName) ? { displayName: remote.displayName } : {}),
@@ -383,10 +445,18 @@ export function createProjectSetupExecutor(deps) {
             await save();
             return result('done');
         });
+        if (attempt.status !== 'preview')
+            return attempt;
+        // Never wait for input under the folder lock. Check the same folder,
+        // file, repository and proposed action again after reacquiring it.
+        const { root: folder, projectId, displayName } = attempt;
+        if (!previewOnly || !(await review({ root: folder, projectId, displayName })))
+            return { status: 'ACTION_REQUIRED', state: 'cancelled', allowedActions: ['cancel'] };
+        return execute(options, 'stage', attempt);
     }
     return {
         ensureProject: (options) => execute(options, 'ensure'),
-        stage: (options) => execute(options, 'stage'),
+        stage: (options, confirm) => execute(options, 'stage', confirm),
         apply: (options) => execute(options, 'apply'),
         rollback: (options) => execute(options, 'rollback'),
         cancel: async (options) => {

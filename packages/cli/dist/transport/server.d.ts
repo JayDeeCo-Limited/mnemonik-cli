@@ -63,6 +63,7 @@ export declare class ServerActionRequiredError extends Error {
 export declare function createServerTransport(options: ServerTransportOptions): {
     issueSetupRequest(input: Evidence & {
         projectId?: string;
+        replace?: true;
     }): Promise<SetupRequired | ActionRequired | import("@mnemonik/local-setup").Complete>;
     consumeSetupRequest(input: ConsumeInput): Promise<import("@mnemonik/local-setup").Complete | ActionRequired>;
     getCliBearer: () => Promise<string | {

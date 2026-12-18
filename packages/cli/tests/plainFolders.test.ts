@@ -328,26 +328,29 @@ it('names the folder and the reason when its project cannot be reached', async (
   expect(scanner.update).not.toHaveBeenCalled();
 });
 
-it('does not report a relink that did not happen', async () => {
+it('reports a replacement only when the folder actually switches projects', async () => {
   const f = await fixture();
   const first = '55555555-5555-4555-8555-555555555555';
   const second = '66666666-6666-4666-8666-666666666666';
   f.reachable.add(first);
-  f.reachable.add(second);
   const path = await folder(f.home, 'moved-project', { projectId: first });
   expect(await runCli(['project', 'setup', path, '--apply', '--non-interactive'], addDeps(f))).toBe(
     0
   );
   f.stdout.text = '';
 
-  const code = await runCli(
-    ['project', 'link', second, path, '--replace', '--apply', '--non-interactive'],
-    addDeps(f)
-  );
-
-  expect(code).not.toBe(0);
+  const replace = ['project', 'link', second, path, '--replace', '--apply', '--non-interactive'];
+  // The initial status check succeeds, but the setup request cannot access the target.
+  expect(await runCli(replace, addDeps(f))).toBe(3);
   expect(await identityOf(path)).toBe(first);
   expect(`${f.stdout.text}${f.stderr.text}`).not.toContain(first);
+  expect(f.stdout.text).not.toContain(`Project ${second} at`);
+
+  f.stdout.text = '';
+  f.reachable.add(second);
+  expect(await runCli(replace, addDeps(f))).toBe(0);
+  expect(await identityOf(path)).toBe(second);
+  expect(f.stdout.text).toContain(`Project ${second} at`);
 });
 
 it('refuses the home folder through project init with the same sentences', async () => {

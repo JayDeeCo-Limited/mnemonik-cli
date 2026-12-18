@@ -201,6 +201,7 @@ export function createServerTransport(options: ServerTransportOptions) {
       const result = bodyOrAction(
         await request('POST', '/api/v1/project-setup/issue', {
           ...context,
+          ...(input.replace ? { replace: true } : {}),
           ...(options.requestId ? { requestId: options.requestId } : {}),
         })
       );
@@ -268,6 +269,7 @@ export function createServerTransport(options: ServerTransportOptions) {
         throw new ServerActionRequiredError(action('invalid_server_result'));
       const serverFingerprint = result.repositoryFingerprint as RepositoryFingerprint | null;
       const mismatch =
+        result.state === 'access' &&
         !!serverFingerprint &&
         !!localFingerprint &&
         (serverFingerprint.algorithmVersion !== localFingerprint.algorithmVersion ||

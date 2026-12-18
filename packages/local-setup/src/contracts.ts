@@ -36,7 +36,7 @@ export type Complete = { status: 'complete'; projectId: string; displayName: str
 export interface SetupTransport {
   /** POST /api/v1/project-setup/issue; caller supplies OAuth, never this package. */
   issueSetupRequest(
-    input: Evidence & { projectId?: string }
+    input: Evidence & { projectId?: string; replace?: true }
   ): Promise<SetupRequired | ActionRequired | Complete>;
   /** POST /api/v1/project-setup/consume; caller supplies OAuth, never this package. */
   consumeSetupRequest(input: ConsumeInput): Promise<Complete | ActionRequired>;
@@ -48,9 +48,17 @@ export interface EnsureOptions {
   /** Act on exactly `cwd`, not the project it sits in: init, link or setup of a named folder. */
   namedRoot?: true;
   intent?: { action: 'link'; projectId: string; replace?: true };
+  /** One explicit link only. Keep approval out of the journaled intent. */
+  confirmedMismatch?: { root: string; fingerprint: Digest };
   ignore?: true;
   clearIgnore?: true;
 }
+/** Interactive stage only. A missing project ID is a proposal to create. */
+export type ConfirmSetupPlan = (plan: {
+  root: string;
+  projectId?: string;
+  displayName?: string;
+}) => Promise<boolean>;
 export type SetupResult =
   | ActionRequired
   | SetupRequired
