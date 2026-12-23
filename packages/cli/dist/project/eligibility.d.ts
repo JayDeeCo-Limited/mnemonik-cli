@@ -19,10 +19,18 @@ export type RootDecision = {
 export declare function repositoryAt(candidate: string): Promise<Extract<RepositoryRootResult, {
     kind: 'git' | 'plain';
 }>>;
+/** What Hermes's home project is called: its folder is `.hermes`, or a profile's name. */
+export declare const hermesProjectName: (folder: string) => string;
 export declare function evaluateRoot(resolution: ProjectIdentityResolution, options: {
     cwd: string;
     home?: string;
     platform?: NodeJS.Platform;
     env?: NodeJS.ProcessEnv;
+    /**
+     * Hermes's own home folder may hold a project's identity file, for chats in
+     * no project folder. Only commands that connect a folder set this: nothing
+     * may ever index it.
+     */
+    allowHermesHome?: true;
 }): Promise<RootDecision>;
 //# sourceMappingURL=eligibility.d.ts.map

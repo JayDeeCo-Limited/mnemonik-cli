@@ -20,6 +20,7 @@ export const releasePackageNames = [
     '@mnemonik/codex-hooks',
     '@mnemonik/cursor-hooks',
     '@mnemonik/antigravity-hooks',
+    '@mnemonik/hermes-hooks',
 ];
 const releaseRoot = 'https://github.com/JayDeeCo-Limited/mnemonik-cli/releases/download/';
 const redirects = new Set([

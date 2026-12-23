@@ -54,7 +54,10 @@ import {
 import { compensate, revokeInstallComponent, type InstallDependencies } from './transaction.js';
 import * as ownership from './ownership.js';
 import { ensureLauncher, launcherPathAction, LauncherError } from '../launcher.js';
-import { launchHostLabels as labels, launchHosts } from './adapters.js';
+import { hermesHome, launchHostLabels as labels, launchHosts } from './adapters.js';
+import { chooseCompanion } from './companion.js';
+import { connectHermesHome } from './hermesHome.js';
+import { humanReport, messageFor } from '../humanReason.js';
 import { missingConsent } from '../consent.js';
 
 const FINAL_REPORT_TIMEOUT_MS = 3_000;
@@ -111,6 +114,45 @@ export function hostReadinessConditions(
     });
 }
 
+const isCompanion = (target: string) => target.split(':')[1] === 'companion';
+
+/**
+ * The coding tools this run could not set up; what it had written for them was
+ * undone. Mnemonik Companion is a product of its own: when only it was refused,
+ * the coding tool itself is set up.
+ */
+export function refusedHosts(journal: Pick<Journal['data'], 'hostRuns'>): Set<string> {
+  const runs = (journal.hostRuns ?? []).filter((run) => !run.id.startsWith('restored:'));
+  return new Set(
+    runs
+      .filter(
+        (run) =>
+          run.status === 'rolled_back' &&
+          (!isCompanion(run.id) ||
+            !runs.some((other) => other.host === run.host && !isCompanion(other.id)))
+      )
+      .map((run) => run.host)
+  );
+}
+
+const companionRefused = (run: { id: string; status: string }) =>
+  run.status === 'rolled_back' && isCompanion(run.id);
+
+/** What a person reads for a coding tool that could not be set up: what happened, then the step. */
+function refusedHostLine(host: string, results: HostResult[], companion = false): string {
+  const failed = results.filter((r) => r.target.startsWith(`${host}:`) && r.status !== 'READY');
+  const result = companion ? failed.find((r) => isCompanion(r.target)) : failed[0];
+  const { sentence, nextStep } = messageFor(result?.reason ?? 'host_failed');
+  const known = humanReport(`${host}: ${result?.reason}.`);
+  const said = known.includes(' was skipped ')
+    ? known
+    : result && isCompanion(result.target)
+      ? `Mnemonik Companion was not added to ${labels[host as keyof typeof labels]}. ${sentence}`
+      : `${labels[host as keyof typeof labels]} was not set up. ${sentence}`;
+  const step = result?.action ?? nextStep;
+  return `  ${said}${step ? ` ${/[.!?]$/u.test(step) ? step : `Run ${step}.`}` : ''}`;
+}
+
 export async function waitForInstallation(
   check: () => Promise<ReadinessDocument>,
   timeout: () => Promise<'Retry' | 'Skip'>,
@@ -165,7 +207,7 @@ export async function joinedInstall(
   let names = flags.has('hosts') ? String(flags.get('hosts')).split(',') : [];
   let editorChoiceOffered = false;
   if (
-    components.some((c) => !['hooks', 'mcp', 'scanner'].includes(c)) ||
+    components.some((c) => !['hooks', 'mcp', 'scanner', 'companion'].includes(c)) ||
     names.some((h) => !launchHosts.includes(h as (typeof launchHosts)[number]))
   ) {
     output.error(`Invalid hosts or components. Launch hosts: ${launchHosts.join(', ')}.`);
@@ -174,7 +216,7 @@ export async function joinedInstall(
   if (automatic || flags.has('hosts') || flags.has('components')) {
     // The same decisions the terminal puts to the person, in its order: editors
     // and indexing, then the projects folder, then going ahead.
-    const editors = components.some((c) => c === 'hooks' || c === 'mcp');
+    const editors = components.some((c) => c !== 'scanner');
     const required = [
       scanner ? 'accept-indexing' : 'accept-limited',
       ...(automatic && editors ? ['hosts'] : []),
@@ -418,6 +460,7 @@ export async function joinedInstall(
     }
   };
   let restart = false;
+  let companionNotice: string | undefined;
   let earlierRemoved = false;
   try {
     if (previous?.data.joined && !automatic) renderInterrupted(output, previous.data);
@@ -598,13 +641,40 @@ export async function joinedInstall(
       return readiness;
     };
 
+    if (!previous && !indexingOnly) {
+      const companion = await chooseCompanion({
+        requested: components.includes('companion'),
+        hermes: names.includes('hermes'),
+        installed: (await ownership.readOwnership(stateDir)).targets.some(
+          (target) => target.component === 'companion'
+        ),
+        account: async () => managed.grants?.list({ here: true }),
+        ...(automatic || flags.has('components')
+          ? {}
+          : {
+              ask: async (question: string, choices: string[]) => {
+                activeProgress?.stop();
+                activeProgress = undefined;
+                const answer = await choose(question, choices);
+                startProgress('Configuring your coding tools');
+                return answer;
+              },
+            }),
+      });
+      components = [
+        ...components.filter((c) => c !== 'companion'),
+        ...(companion.add ? ['companion'] : []),
+      ];
+      companionNotice = companion.notice;
+    }
+    // Companion comes last: Hermes loads its own plugin first and hands it each message.
+    const hostComponents = ['hooks', 'mcp', 'companion'].filter((c) => components.includes(c));
     const selections: HostSelection[] = names.flatMap((host) =>
-      components
-        .filter((c) => c !== 'scanner')
-        .sort((a, b) => (a === b ? 0 : a === 'hooks' ? -1 : 1))
+      hostComponents
+        .filter((component) => component !== 'companion' || host === 'hermes')
         .map((component) => ({
           host: host as HostSelection['host'],
-          component: component as 'hooks' | 'mcp',
+          component: component as HostSelection['component'],
           scope: 'user',
           home,
           projectRoot: root,
@@ -615,11 +685,17 @@ export async function joinedInstall(
       results: HostResult[],
       refreshHosts: () => Promise<void>
     ) => {
-      completeProgress(
-        indexingOnly
-          ? 'Ready'
-          : `${names.length} ${names.length === 1 ? 'coding tool' : 'coding tools'} configured`
-      );
+      const refused = refusedHosts(journal.data).size;
+      const configured = names.length - refused;
+      if (refused && !configured) {
+        activeProgress?.stop();
+        activeProgress = undefined;
+      } else
+        completeProgress(
+          indexingOnly
+            ? 'Ready'
+            : `${configured} ${configured === 1 ? 'coding tool' : 'coding tools'} configured`
+        );
       journal.data.components = components;
       journal.data.roots = roots;
       const projectConditions: ReadinessCondition[] = [];
@@ -1125,6 +1201,58 @@ export async function joinedInstall(
         reasons: [...final.installation.reasons, launcherError.message],
         actions: [...final.installation.actions, launcherError.launcher.action],
       };
+    const refused = refusedHosts(result.journal);
+    let hermesNotice: string | undefined;
+    if (
+      result.journal.phase === 'complete' &&
+      result.results.some(
+        (entry) => entry.target.startsWith('hermes:') && !isCompanion(entry.target)
+      ) &&
+      !refused.has('hermes')
+    ) {
+      const folder = hermesHome(home, deps.preflight?.env);
+      try {
+        executor ??= (
+          await createRealProjectRuntime({
+            selectedRoots: true,
+            stateDir,
+            getCliBearer: managed.getCliBearer,
+          })
+        ).executor;
+        const connected = await connectHermesHome({
+          folder,
+          executor,
+          projects: async () => {
+            const response = await (deps.grantFetch ?? fetch)(
+              `${apiOrigin()}/api/v1/users/me/projects?days=0&limit=200`,
+              { headers: { authorization: `Bearer ${await managed.getCliBearer?.()}` } }
+            );
+            const listed: unknown = response.ok ? await response.json() : [];
+            return Array.isArray(listed) ? (listed as { id: string; name: string }[]) : [];
+          },
+          ...(automatic
+            ? {}
+            : {
+                choose: async (title: string, choices: string[]) => {
+                  activeProgress?.stop();
+                  activeProgress = undefined;
+                  return choose(title, choices);
+                },
+              }),
+        });
+        repositories.push(connected);
+        if (connected.outcome === 'not_connected') hermesNotice = connected.action;
+      } catch (error) {
+        // Hermes itself is set up; only chats outside a project folder lack a project.
+        hermesNotice = `Hermes has no project of its own yet. Run: mnemonik project init ${folder}`;
+        repositories.push({
+          folder,
+          outcome: 'not_connected',
+          reason: error instanceof Error ? error.message : 'project_setup_required',
+          action: hermesNotice,
+        });
+      }
+    }
     final = await reportFinal({ ...final, ...(launcher ? { launcher } : {}) });
     await log({ preflight, journal: result.journal, targets: result.results, readiness: final });
     if (!scanner && result.journal.state !== 'FAILED')
@@ -1147,13 +1275,13 @@ export async function joinedInstall(
         : selectedHosts.length
           ? selectedHosts
           : launchHosts.filter((host) => configuredTargets.some((target) => target.host === host))
-    ).filter((host) => !authorized.has(host));
+    ).filter((host) => !authorized.has(host) && !refused.has(host));
     if (json)
       output.json({
         ...final,
         status: launcherError ? 'ACTION_REQUIRED' : result.journal.state,
         targets: result.results,
-        reports: result.reports,
+        reports: [...result.reports, ...(companionNotice ? [companionNotice] : [])],
         runId: result.journal.runId,
         phase: result.journal.phase,
         repositories,
@@ -1165,9 +1293,18 @@ export async function joinedInstall(
       if (result.journal.state === 'FAILED') {
         output.line(`  Installation failed. Details: ${logPath}`);
       } else if (!scanner) {
-        renderJourney('indexing_skipped', output, { hosts: authorizationHosts });
+        renderJourney('indexing_skipped', output, {
+          hosts: authorizationHosts,
+          installed: names.some((name) => !refused.has(name)) || !names.length,
+        });
         for (const action of new Set(final.installation.actions))
-          if (action !== 'mnemonik install' && action !== launcherError?.launcher.action)
+          if (
+            action !== 'mnemonik install' &&
+            action !== launcherError?.launcher.action &&
+            !result.results.some(
+              (r) => r.action === action && refused.has(r.target.split(':')[0] ?? '')
+            )
+          )
             output.line(`  ${action}`);
       } else if (scannerInstallFailed) {
         if (!scannerFailureRendered)
@@ -1189,6 +1326,11 @@ export async function joinedInstall(
           skipped: [...new Set(final.installation.actions)].join('\n') || 'mnemonik status',
           hosts: authorizationHosts,
         });
+      for (const host of refused) output.line(refusedHostLine(host, result.results));
+      if (!refused.has('hermes') && result.journal.hostRuns?.some(companionRefused))
+        output.line(refusedHostLine('hermes', result.results, true));
+      if (companionNotice) output.line(`  ${companionNotice}`);
+      if (hermesNotice) output.line(`  ${hermesNotice}`);
       if (launcherError) output.line(`  ${launcherError.launcher.action}`);
       else if (launcher && !launcher.onPath)
         output.line(`  ${launcherPathAction(launcherOptions)}`);

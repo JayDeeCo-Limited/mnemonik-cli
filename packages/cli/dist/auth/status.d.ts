@@ -30,6 +30,8 @@ export interface GrantStatus {
     account: string;
     /** The account's email, sent with the grants; the CLI reads it for sign-in too. */
     email?: string;
+    /** Whether the account's plan includes Mnemonik Companion; absent from older servers. */
+    companion?: boolean;
     grants: AccountGrant[];
 }
 export declare const grantHost: (grant: AccountGrant) => HostName | undefined;

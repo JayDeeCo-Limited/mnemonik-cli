@@ -30,7 +30,7 @@ import {
   signInFailureState,
   type CliIssueContext,
 } from './transport/server.js';
-import { evaluateRoot } from './project/eligibility.js';
+import { evaluateRoot, hermesProjectName } from './project/eligibility.js';
 import {
   identityHash,
   ownerLabel,
@@ -755,7 +755,11 @@ async function runProjectCommandInner(
     cwd,
     named ? { namedRoot: true } : undefined
   );
-  const decision = await evaluateRoot(resolution, { cwd, home: deps.home });
+  const decision = await evaluateRoot(resolution, {
+    cwd,
+    home: deps.home,
+    allowHermesHome: true,
+  });
   if (!decision.allowed) {
     if (!input.json)
       for (const line of folderRefusalMessage(decision.reason, decision.root))
@@ -772,6 +776,7 @@ async function runProjectCommandInner(
     owner,
     allowCreate: input.command !== 'link',
     ...(named ? { namedRoot: true as const } : {}),
+    ...(decision.reason === 'hermes_home' ? { displayName: hermesProjectName(decision.root) } : {}),
   };
   if (input.command === 'setup') {
     if ((input.nonInteractive || input.json) && !input.apply) {

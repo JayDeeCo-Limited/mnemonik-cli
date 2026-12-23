@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { join } from 'node:path';
 import type { CliDependencies } from '../src/router.js';
 import type { ReadinessCondition } from '@mnemonik/shared';
 import { buildStatusDocument, renderStatusSummaries } from '../src/status.js';
@@ -1710,4 +1711,59 @@ it('checks the selected user profiles and reports disabled hooks even with a wor
       mcp: 'ready',
     });
   expect(editors.find((editor) => editor.host === 'antigravity')?.mcp).toBe('ready');
+});
+
+describe('Hermes Agent, whose settings are YAML', () => {
+  const connection = 'mcp_servers:\n  mnemonik:\n    url: https://api.mnemonik.dev/mcp\n';
+  const hermes = async (config: string | null, env: NodeJS.ProcessEnv = {}) => {
+    const machine = await localMachine();
+    const folder = env.HERMES_HOME ?? join(machine.home, '.hermes');
+    // A path with a space: the plugin's command is a list, never a shell line.
+    const entry = join(machine.home, 'a folder', 'hook.js');
+    await machine.put(entry, '// hook');
+    await machine.put(join(folder, 'plugins', 'mnemonik', 'mnemonik.json'), {
+      command: [process.execPath, entry, '--mnemonik-owner=hermes-hooks'],
+    });
+    if (config !== null) await machine.put(join(folder, 'config.yaml'), config);
+    const { localEditorStatus, localInstallationConditions } = await import('../src/status.js');
+    const editor = (await localEditorStatus(machine.home, env)).find(
+      ({ host }) => host === 'hermes'
+    );
+    const conditions = await localInstallationConditions(machine.home, machine.stateDir);
+    return { editor, actions: conditions.map(({ action }) => action) };
+  };
+
+  it('reads the plugin and the connection', async () => {
+    const { editor } = await hermes(`# mine\nplugins:\n  enabled: [mnemonik]\n${connection}`);
+    expect(editor).toMatchObject({
+      marked: true,
+      hooks: true,
+      mcp: 'ready',
+    });
+  });
+
+  it.each([
+    ['never turned on', connection],
+    ['turned off', `plugins:\n  enabled: [mnemonik]\n  disabled: [mnemonik]\n${connection}`],
+  ])('sees a plugin that was %s, and says how to turn it on', async (_name, config) => {
+    const { editor, actions } = await hermes(config);
+    expect(editor).toMatchObject({ marked: true, hooks: false, mcp: 'ready' });
+    expect(actions).toContain('Run: hermes plugins enable mnemonik');
+  });
+
+  it('sees a connection that is turned off, and says how to turn it on', async () => {
+    const { editor, actions } = await hermes(
+      `plugins:\n  enabled: [mnemonik]\n${connection}    enabled: false\n`
+    );
+    expect(editor?.mcp).toBe('disabled');
+    expect(actions).toContain('Run: hermes mcp enable mnemonik');
+  });
+
+  it('names the line of settings that are not valid YAML', async () => {
+    const { editor } = await hermes(`${connection}plugins: [mnemonik\nmodel: x\n`);
+    expect(editor?.mcp).toBe('invalid');
+    expect(editor?.unreadable).toMatch(
+      /^Hermes Agent settings file ~\/\.hermes\/config\.yaml is not valid YAML \(line \d+, column \d+\): .+\.$/u
+    );
+  });
 });

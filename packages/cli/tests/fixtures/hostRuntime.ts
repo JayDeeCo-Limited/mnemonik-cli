@@ -15,6 +15,7 @@ import {
 import type { HostDependencies, HostSelection } from '../../src/install/hosts.js';
 import type { AccountGrant } from '../../src/auth/status.js';
 import { vi } from 'vitest';
+import { standInHermes } from '../../../hermes-hooks/tests/support/standInHermes.js';
 
 export const FIXTURE_HOST_VERSIONS = {
   claude: '1.0.100 (Claude Code)',
@@ -123,6 +124,9 @@ export async function hostFixture(sources: Record<HostArtifact, RuntimeSource>) 
       `#!/bin/sh\nif [ "$1" = "--version" ]; then echo ${JSON.stringify(version)}; else echo "mnemonik: Connected"; fi\n`,
       { mode: 0o700 }
     );
+  // Hermes alone writes its own settings, so its stand-in has to as well.
+  await mkdir(join(home, '.hermes'));
+  standInHermes(bin, join(home, '.hermes'), join(home, 'hermes-calls'));
   let clock = 0;
   const deps: HostDependencies = {
     stateDir: join(home, 'state'),

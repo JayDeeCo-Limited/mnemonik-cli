@@ -1,7 +1,8 @@
 import { lstat, readdir, realpath } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
-import { join, posix, win32 } from 'node:path';
+import { basename, dirname, join, posix, win32 } from 'node:path';
 import { stateDirectory } from '@mnemonik/local-setup';
+import { hermesRoot } from '../install/adapters.js';
 import type { ProjectIdentityResolution, RepositoryRootResult } from '@mnemonik/shared';
 
 export type RootDecision =
@@ -63,6 +64,10 @@ async function broadWorkspace(root: string): Promise<boolean> {
   return false;
 }
 
+/** What Hermes's home project is called: its folder is `.hermes`, or a profile's name. */
+export const hermesProjectName = (folder: string): string =>
+  basename(dirname(folder)) === 'profiles' ? `Hermes (${basename(folder)})` : 'Hermes';
+
 export async function evaluateRoot(
   resolution: ProjectIdentityResolution,
   options: {
@@ -70,6 +75,12 @@ export async function evaluateRoot(
     home?: string;
     platform?: NodeJS.Platform;
     env?: NodeJS.ProcessEnv;
+    /**
+     * Hermes's own home folder may hold a project's identity file, for chats in
+     * no project folder. Only commands that connect a folder set this: nothing
+     * may ever index it.
+     */
+    allowHermesHome?: true;
   }
 ): Promise<RootDecision> {
   const platform = options.platform ?? process.platform;
@@ -79,6 +90,12 @@ export async function evaluateRoot(
   const home = await canonical(options.home ?? homedir(), platform);
   const temporary = await canonical(tmpdir(), platform);
   const state = await canonical(stateDirectory(platform, env, home), platform);
+  const hermes = await canonical(hermesRoot(home, env, platform), platform);
+  if (
+    options.allowHermesHome &&
+    (root === hermes || paths.dirname(root) === paths.join(hermes, 'profiles'))
+  )
+    return { allowed: true, root, reason: 'hermes_home', nonGit: true };
   if (root === paths.parse(root).root) return { allowed: false, root, reason: 'filesystem_root' };
   if (root === home) return { allowed: false, root, reason: 'home_directory' };
   if (root === temporary) return { allowed: false, root, reason: 'temporary_directory' };
@@ -93,6 +110,7 @@ export async function evaluateRoot(
   )
     return { allowed: false, root, reason: 'user_data_directory' };
   if (
+    within(root, hermes, platform) ||
     [
       '.claude',
       '.codex',

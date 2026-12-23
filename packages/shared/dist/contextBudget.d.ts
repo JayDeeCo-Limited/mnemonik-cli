@@ -5,6 +5,7 @@ export declare const REFLEX_NOTE_BUDGET_BYTES: {
     readonly codex: 6000;
     readonly cursor: 6000;
     readonly antigravity: 6000;
+    readonly hermes: 6000;
 };
 export interface ContextBudgetItem {
     /** Exact text emitted when the item fits in full. */

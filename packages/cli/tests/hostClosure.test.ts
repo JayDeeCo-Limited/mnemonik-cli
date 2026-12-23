@@ -72,6 +72,7 @@ describe('release-pinned host closures', () => {
         'codex-hooks',
         'cursor-hooks',
         'antigravity-hooks',
+        'hermes-hooks',
       ])
         await cp(join(repo, 'packages', name), join(scratch, 'packages', name), {
           recursive: true,
@@ -155,6 +156,7 @@ describe('release-pinned host closures', () => {
       codex: [],
       cursor: [],
       antigravity: [],
+      hermes: [],
     };
     expectedNames.codex = ['@mnemonik/codex-hooks', ...expectedNames['claude-code']!.slice(1)];
     expectedNames.cursor = ['@mnemonik/cursor-hooks', ...expectedNames['claude-code']!.slice(1)];
@@ -162,11 +164,13 @@ describe('release-pinned host closures', () => {
       '@mnemonik/antigravity-hooks',
       ...expectedNames['claude-code']!.slice(1),
     ];
+    expectedNames.hermes = ['@mnemonik/hermes-hooks', ...expectedNames['claude-code']!.slice(1)];
     expect(Object.keys(cli.mnemonik.hosts)).toEqual([
       'claude-code',
       'codex',
       'cursor',
       'antigravity',
+      'hermes',
     ]);
     for (const [host, pin] of Object.entries(cli.mnemonik.hosts) as Array<
       [HostArtifact, HostPackagePin]
@@ -356,6 +360,7 @@ describe('release-pinned host closures', () => {
         '@mnemonik/codex-hooks',
         '@mnemonik/cursor-hooks',
         '@mnemonik/antigravity-hooks',
+        '@mnemonik/hermes-hooks',
       ].map((name) => [name, { version: '1.2.3', integrity: 'sha512-Zml4dHVyZQ==' }])
     );
     const manifest = Buffer.from(

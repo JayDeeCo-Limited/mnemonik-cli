@@ -1,9 +1,18 @@
+import { EventEmitter } from 'node:events';
 import { Readable } from 'node:stream';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { maintenanceExitCode, runCli, type CliDependencies } from '../src/router.js';
+import {
+  COMPANION_SIGNED_IN,
+  hermesLoginSteps,
+  HERMES_RESTART_LATER,
+  HERMES_RESTART_QUESTION,
+  maintenanceExitCode,
+  runCli,
+  type CliDependencies,
+} from '../src/router.js';
 import { helpScreen } from '../src/help.js';
 import { createCliAuth } from '../src/auth/index.js';
 import { isReadinessDocument, serializeReadiness } from '@mnemonik/shared';
@@ -1949,5 +1958,154 @@ describe('mnemonik scanner uninstall is an opt-out', () => {
     expect(await runCli(['scanner', 'uninstall', '--json', '--confirm'], json.deps)).toBe(0);
     expect(JSON.parse(json.stdout.text)).toEqual({ status: 'uninstalled', consent: 'withdrawn' });
     expect(json.revoked).toHaveLength(1);
+  });
+});
+
+describe('connect hermes', () => {
+  const STUDIO =
+    'mcp_servers:\n  mnemonik:\n    url: https://api.mnemonik.dev/mcp\n    auth: oauth\n';
+  const COMPANION =
+    '  mnemonik-companion:\n    url: https://api.mnemonik.dev/companion/mcp\n    auth: oauth\n';
+  async function ready(running: boolean, restarted = true, config = STUDIO) {
+    const { mkdir, writeFile } = await import('node:fs/promises');
+    const { join } = await import('node:path');
+    const f = fixture();
+    f.deps.grantFetch = noSignInsHere;
+    f.deps.hermesStore = { env: {} };
+    await mkdir(join(f.deps.home as string, '.hermes'), { recursive: true });
+    await writeFile(join(f.deps.home as string, '.hermes/config.yaml'), config);
+    const restart = vi.fn(async () => restarted);
+    f.deps.hermesGateway = { running: async () => running, restart };
+    const editor = await fakeEditor('state-connect-hermes');
+    // Every sign-in is a command of its own, and so is Companion's.
+    const second = await fakeEditor('state-connect-companion');
+    const commands: unknown[] = [];
+    f.deps.editorLogin = {
+      spawn: ((file: string, args: string[]) => {
+        commands.push([file, ...args]);
+        return ((commands.length > 1 ? second : editor).spawn as unknown as () => unknown)();
+      }) as unknown as NonNullable<CliDependencies['editorLogin']>['spawn'],
+      sleep: async () => undefined,
+      fetch: (async (input: unknown) => {
+        const url = String(input);
+        if (!url.includes('/api/v1/auth/editor-callback/')) return globalThis.fetch(url);
+        return Response.json({
+          url: (url.endsWith('companion') ? second : editor).callbackUrl,
+        });
+      }) as typeof fetch,
+    };
+    const close = editor.close;
+    editor.close = async () => void (await Promise.all([close(), second.close()]));
+    return { ...f, editor, second, restart, commands };
+  }
+  const signedIn = (url: string) =>
+    `Open this link to sign in:\n${url}\nHermes Agent MCP: authorized.\n`;
+
+  it('signs Hermes in with its own command, with one link for any browser', async () => {
+    const { deps, stdout, editor, restart, commands } = await ready(false);
+    try {
+      expect(await runCli(['connect', 'hermes'], deps)).toBe(0);
+      expect(stdout.text).toBe(signedIn(editor.authorizeUrl));
+      expect(commands).toEqual([['hermes', 'mcp', 'login', 'mnemonik', '--flow', 'browser']]);
+      expect(restart).not.toHaveBeenCalled();
+    } finally {
+      await editor.close();
+    }
+  });
+
+  it.each([
+    ['y', 1],
+    ['', 0],
+  ])('asks before restarting a Hermes that is running: %j', async (answer, restarts) => {
+    const { deps, stdout, editor, restart } = await ready(true);
+    try {
+      deps.input = Readable.from([`${answer}\n`]);
+      expect(await runCli(['connect', 'hermes'], deps)).toBe(0);
+      expect(restart).toHaveBeenCalledTimes(restarts);
+      expect(stdout.text).toBe(
+        `${signedIn(editor.authorizeUrl)}${HERMES_RESTART_QUESTION}\n` +
+          (restarts ? '' : `${HERMES_RESTART_LATER}\n`)
+      );
+    } finally {
+      await editor.close();
+    }
+  });
+
+  it('never restarts it for an agent: the command goes in the answer', async () => {
+    const { deps, stdout, editor, restart } = await ready(true);
+    try {
+      expect(await runCli(['connect', 'hermes', '--json'], deps)).toBe(0);
+      expect(restart).not.toHaveBeenCalled();
+      expect(JSON.parse(stdout.text.trim().split('\n').at(-1) as string)).toEqual({
+        status: 'READY',
+        reason: 'Hermes Agent MCP: authorized.',
+        actions: [HERMES_RESTART_LATER],
+      });
+    } finally {
+      await editor.close();
+    }
+  });
+
+  const login = (server: string) => ['hermes', 'mcp', 'login', server, '--flow', 'browser'];
+  const companionLines = (url: string) =>
+    `Open this link to sign in:\n${url}\n${COMPANION_SIGNED_IN}\n`;
+
+  it('signs Companion in after Studio, and offers one restart for both', async () => {
+    const { deps, stdout, editor, second, commands, restart } = await ready(
+      true,
+      true,
+      STUDIO + COMPANION
+    );
+    try {
+      deps.input = Readable.from(['y\n']);
+      expect(await runCli(['connect', 'hermes'], deps)).toBe(0);
+      expect(commands).toEqual([login('mnemonik'), login('mnemonik-companion')]);
+      expect(stdout.text).toBe(
+        `${signedIn(editor.authorizeUrl)}${companionLines(second.authorizeUrl)}${HERMES_RESTART_QUESTION}\n`
+      );
+      expect(restart).toHaveBeenCalledOnce();
+    } finally {
+      await editor.close();
+    }
+  });
+
+  it('signs in only Companion when it is installed alone, and nothing once that is done', async () => {
+    const { deps, stdout, editor, commands } = await ready(
+      false,
+      true,
+      `mcp_servers:\n${COMPANION}`
+    );
+    try {
+      expect(await runCli(['connect', 'hermes'], deps)).toBe(0);
+      expect(commands).toEqual([login('mnemonik-companion')]);
+      expect(stdout.text).toBe(companionLines(editor.authorizeUrl));
+      const { mkdir, writeFile } = await import('node:fs/promises');
+      const { join } = await import('node:path');
+      const store = join(deps.home as string, '.hermes/mcp-tokens');
+      await mkdir(store, { recursive: true });
+      await writeFile(join(store, 'mnemonik-companion.json'), '{"access_token":"never-shown"}');
+      stdout.text = '';
+      expect(await runCli(['connect', 'hermes'], deps)).toBe(0);
+      expect(commands).toHaveLength(1);
+      expect(stdout.text).toBe(`${COMPANION_SIGNED_IN}\n`);
+    } finally {
+      await editor.close();
+    }
+  });
+
+  it("gives Hermes's own commands when its sign-in cannot be started from here", async () => {
+    const { deps, stdout, editor } = await ready(false);
+    await editor.close();
+    deps.editorLogin = {
+      spawn: (() => {
+        const child = Object.assign(new EventEmitter(), { stdout: null, stderr: null, kill() {} });
+        globalThis.queueMicrotask(() => child.emit('error', new Error('ENOENT')));
+        return child;
+      }) as unknown as NonNullable<CliDependencies['editorLogin']>['spawn'],
+    };
+    expect(await runCli(['connect', 'hermes'], deps)).toBe(3);
+    expect(stdout.text).toBe(
+      `Hermes Agent MCP: not authorized.\n${hermesLoginSteps('mnemonik').join('\n')}\n`
+    );
   });
 });

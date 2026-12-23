@@ -138,6 +138,8 @@ function environment(selection: HostSelection, env = process.env, owned = false)
     }
     if (selection.host === 'antigravity')
       result.GEMINI_HOME = dirname(dirname(selection.profilePath));
+    // Hermes would otherwise follow the profile the person last switched to.
+    if (selection.host === 'hermes') result.MNEMONIK_HERMES_HOME = dirname(selection.profilePath);
   }
   for (const key of ['CODEX_HOME', 'CLAUDE_CONFIG_DIR', 'GEMINI_HOME'])
     if (result[key]) result[key] = resolve(result[key]);
@@ -149,7 +151,7 @@ function packageImport(imports: HostPackageImports | undefined, host: HostArtifa
 }
 async function stage(journal: Journal, run: HostRun, changes: FileChange[], runtime: Verified) {
   for (const change of changes)
-    await journal.plan(change.path, change.remove ? null : change.content, {
+    await journal.plan(change.path, change.remove || absent(change) ? null : change.content, {
       kind: 'host',
       host: run.host,
       group: run.id,
@@ -157,11 +159,19 @@ async function stage(journal: Journal, run: HostRun, changes: FileChange[], runt
       version: runtime.manifest.version,
       artifactDigest: runtime.reference.manifestSha256,
     });
-  for (const change of changes) await journal.stage(change);
+  for (const change of changes)
+    await journal.stage(absent(change) ? { ...change, remove: true } : change);
 }
-async function apply(journal: Journal, run: HostRun) {
-  for (const target of journal.data.targets.filter((t) => t.group === run.id))
-    await journal.commit(target);
+/** A file the host has yet to create, which its own command will. */
+const absent = (change: FileChange) => !!change.run && change.content.length === 0;
+async function apply(journal: Journal, run: HostRun, changes: FileChange[]) {
+  for (const target of journal.data.targets.filter((t) => t.group === run.id)) {
+    const own = changes.find((change) => change.path === target.path && change.run);
+    const write = own?.run;
+    if (write && target.status === 'staged')
+      own.content = (await journal.commitRun(target, () => write.call(own))) ?? Buffer.alloc(0);
+    else await journal.commit(target);
+  }
 }
 
 function actionFor(
@@ -181,11 +191,17 @@ function actionFor(
     return `Resolve the existing Mnemonik MCP declaration in ${selection.host}, then retry.`;
   if (reason === 'invalid_mcp_toml')
     return `Correct the line named above in ${selection.host}'s settings file, then run mnemonik repair --host ${selection.host}.`;
+  if (reason === 'invalid_hermes_config')
+    return 'Run hermes config edit, fix the formatting error, then retry.';
+  if (reason === 'hermes_plugin_name_conflict')
+    return `Hermes already has a different plugin named ${selection.component === 'companion' ? 'mnemonik-companion' : 'mnemonik'}. Rename or remove it, then retry.`;
+  if (reason === 'hermes_unavailable')
+    return 'Check that "hermes config path" works in this terminal, then retry.';
   if (reason === 'mcp_toml_write_refused')
     return `Nothing was written. Check ${selection.host}'s settings file by hand, then retry.`;
   if (reason === 'project_shared_declaration_conflict')
     return 'Ask the collaborator who owns the project declaration to reconcile it, then retry.';
-  if (reason === 'hooks_missing' || reason === 'mcp_declaration_missing')
+  if (['hooks_missing', 'mcp_declaration_missing', 'companion_missing'].includes(reason))
     return `mnemonik repair --host ${selection.host} --component ${selection.component ?? 'hooks'}`;
   if (reason === 'installation_required') return 'Run mnemonik install first.';
   if (reason === 'digest_mismatch') return 'mnemonik repair';
@@ -691,7 +707,7 @@ export async function runHosts(
           }
           await stage(journal, run, changes, runtime);
           await journal.event('apply', run.id);
-          await apply(journal, run);
+          await apply(journal, run, changes);
           await journal.event('host_intent', run.id);
           let inspection: Inspection | undefined;
           if (command === 'uninstall') {
@@ -702,13 +718,19 @@ export async function runHosts(
             if (inspection.trustDeclined) throw new Error('codex_trust_declined');
             if (!inspection.declarationPresent)
               throw new Error(
-                target.component === 'hooks' ? 'hooks_missing' : 'mcp_declaration_missing'
+                {
+                  hooks: 'hooks_missing',
+                  mcp: 'mcp_declaration_missing',
+                  companion: 'companion_missing',
+                }[target.component]
               );
             run.reason = inspection.trustPending
               ? 'codex_trust_pending'
-              : target.component === 'hooks'
-                ? 'hooks installed'
-                : 'MCP entry declared';
+              : {
+                  hooks: 'hooks installed',
+                  mcp: 'MCP entry declared',
+                  companion: 'Companion installed',
+                }[target.component];
             if (inspection.trustPending) {
               if (codexCommandMigration)
                 journal.data.reports.push(`codex: ${CODEX_TRUST_MIGRATION}`);
@@ -743,7 +765,7 @@ export async function runHosts(
               }
             );
             await stage(journal, run, removals, runtime);
-            await apply(journal, run);
+            await apply(journal, run, removals);
             if ((await adapter.verify({ ...target, scope: other.scope })).declarationPresent)
               throw new Error('scope_removal_failed');
           }

@@ -20,7 +20,7 @@ export interface OwnedTarget extends OwnedSet {
     editorVersion?: string;
     id: string;
     host: HostArtifact;
-    component: 'hooks' | 'mcp';
+    component: AdapterTarget['component'];
     scope: AdapterTarget['scope'];
     profilePath: string;
     home: string;

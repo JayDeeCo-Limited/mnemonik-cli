@@ -33,6 +33,7 @@ const names = [
   'codex-hooks',
   'cursor-hooks',
   'antigravity-hooks',
+  'hermes-hooks',
   'scanner',
 ];
 let fixture: string;

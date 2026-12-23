@@ -109,6 +109,9 @@ const hostPaths = (
       join(project, '.agents', 'hooks.json'),
       join(project, '.agents', 'mcp_config.json'),
     ],
+    // Hermes writes its settings file on first setup; an installed copy that was
+    // never set up still has its program folder. It has no project settings.
+    hermes: [files.hermes.mcp, join(dirname(files.hermes.mcp), 'hermes-agent')],
   };
 };
 

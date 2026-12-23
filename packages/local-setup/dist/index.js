@@ -383,7 +383,7 @@ export function createProjectSetupExecutor(deps) {
                         requestId: issued.requestId,
                         action: 'create',
                         operationId: record.operationId,
-                        displayName: basename(root),
+                        displayName: options.displayName ?? basename(root),
                         owner: record.owner,
                     });
                     if (remote.status === 'ACTION_REQUIRED')

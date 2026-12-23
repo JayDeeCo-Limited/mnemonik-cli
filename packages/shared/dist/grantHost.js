@@ -14,11 +14,15 @@ const BY_NAME = {
     antigravity: 'antigravity',
     'antigravity-client': 'antigravity',
     'google antigravity': 'antigravity',
+    'hermes agent': 'hermes',
+    'hermes-agent': 'hermes',
 };
 const BY_CLIENT_HOST = {
     'claude.ai': 'claude-code',
     'chatgpt.com': 'codex',
     'antigravity.google': 'antigravity',
+    // Hermes signs in with the client document its project publishes.
+    'nousresearch.github.io': 'hermes',
 };
 export function hostForGrantClient(client) {
     return (BY_NAME[client.softwareId?.toLowerCase() ?? ''] ??
@@ -31,6 +35,7 @@ export const CODING_TOOL_NAMES = {
     codex: 'Codex',
     cursor: 'Cursor',
     antigravity: 'Antigravity',
+    hermes: 'Hermes Agent',
 };
 export const CODING_TOOL_SIGN_IN = {
     'claude-code': {
@@ -46,5 +51,6 @@ export const CODING_TOOL_SIGN_IN = {
         kind: 'in_tool',
         step: 'In Antigravity, type /mcp, choose mnemonik, then sign in.',
     },
+    hermes: { kind: 'connect' },
 };
 //# sourceMappingURL=grantHost.js.map

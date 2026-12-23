@@ -185,6 +185,13 @@ const readinessMessages: Array<[RegExp, ReadinessMessage]> = [
     },
   ],
   [
+    /companion_missing/iu,
+    {
+      sentence: 'Mnemonik Companion is not installed correctly for Hermes Agent.',
+      nextStep: 'Run mnemonik repair on this machine, then restart Hermes.',
+    },
+  ],
+  [
     /host_grant_unbound|credential_revoked/iu,
     {
       sentence: "A coding tool's MCP connection is no longer authorized on this computer.",
@@ -379,7 +386,7 @@ export const bootstrapFailureMessage =
 /** Older journals mix sentences and reason codes. Preserve their sentences and actionable paths. */
 export function humanReport(report: string): string {
   const malformedHost =
-    /^(claude-code|codex|cursor|antigravity): (?:invalid_json|invalid_toml|foreign_schema)\.$/u.exec(
+    /^(claude-code|codex|cursor|antigravity|hermes): (?:invalid_json|invalid_toml|invalid_hermes_config|foreign_schema)\.$/u.exec(
       report
     )?.[1];
   if (malformedHost) {
@@ -390,7 +397,9 @@ export function humanReport(report: string): string {
           ? 'Codex'
           : malformedHost === 'antigravity'
             ? 'Antigravity'
-            : 'Cursor';
+            : malformedHost === 'hermes'
+              ? 'Hermes Agent'
+              : 'Cursor';
     return `${name} was skipped because Mnemonik could not use its settings file.`;
   }
   const code =

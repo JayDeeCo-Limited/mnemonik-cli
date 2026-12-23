@@ -16,11 +16,15 @@ const BY_NAME: Readonly<Record<string, HostName>> = {
   antigravity: 'antigravity',
   'antigravity-client': 'antigravity',
   'google antigravity': 'antigravity',
+  'hermes agent': 'hermes',
+  'hermes-agent': 'hermes',
 };
 const BY_CLIENT_HOST: Readonly<Record<string, HostName>> = {
   'claude.ai': 'claude-code',
   'chatgpt.com': 'codex',
   'antigravity.google': 'antigravity',
+  // Hermes signs in with the client document its project publishes.
+  'nousresearch.github.io': 'hermes',
 };
 
 export interface GrantClient {
@@ -43,20 +47,19 @@ export const CODING_TOOL_NAMES: Readonly<Record<HostName, string>> = {
   codex: 'Codex',
   cursor: 'Cursor',
   antigravity: 'Antigravity',
+  hermes: 'Hermes Agent',
 };
 
 /**
  * How each launch coding tool signs in to Mnemonik's MCP. `connect`:
  * `mnemonik connect <tool>` drives the tool's own headless login (Codex:
- * `codex mcp login mnemonik`), prints the approval link and waits, so an agent
+ * `codex mcp login mnemonik`; Hermes: `hermes mcp login mnemonik`), prints the approval link and waits, so an agent
  * with a terminal runs it and hands the person the link. `in_tool`: only the
  * person can, inside the coding tool (Claude Code refuses OAuth login on piped
  * stdin; Cursor has no login command); `step` is that step in plain words.
  */
 export type CodingToolSignIn = { kind: 'connect' } | { kind: 'in_tool'; step: string };
-export const CODING_TOOL_SIGN_IN: Readonly<
-  Record<'claude-code' | 'codex' | 'cursor' | 'antigravity', CodingToolSignIn>
-> = {
+export const CODING_TOOL_SIGN_IN: Readonly<Record<HostName, CodingToolSignIn>> = {
   'claude-code': {
     kind: 'in_tool',
     step: 'In Claude Code, type /mcp, choose mnemonik, then Authenticate.',
@@ -70,4 +73,5 @@ export const CODING_TOOL_SIGN_IN: Readonly<
     kind: 'in_tool',
     step: 'In Antigravity, type /mcp, choose mnemonik, then sign in.',
   },
+  hermes: { kind: 'connect' },
 };

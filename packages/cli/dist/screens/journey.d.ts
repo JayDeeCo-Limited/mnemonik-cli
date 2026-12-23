@@ -1,6 +1,7 @@
 import type { Readable } from 'node:stream';
 import type { Output } from '../output.js';
 import type { JournalData } from '../install/journal.js';
+import type { LaunchHost } from '../install/adapters.js';
 export interface JourneyValues {
     scannerFailureMessage?: string;
     total?: number | null;
@@ -9,7 +10,9 @@ export interface JourneyValues {
     remaining?: number;
     reason?: string;
     action?: string;
-    hosts?: readonly ('claude-code' | 'codex' | 'cursor' | 'antigravity')[];
+    hosts?: readonly LaunchHost[];
+    /** False when no coding tool could be set up. */
+    installed?: boolean;
 }
 export interface SetupItem {
     value: string;

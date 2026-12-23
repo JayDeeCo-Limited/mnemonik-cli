@@ -1,5 +1,5 @@
 import { type HookTraceEnd, type HookTraceInput, type HookTraceStart } from '@mnemonik/shared/hook-runtime';
-export declare const tracedHosts: readonly ["claude-code", "codex", "cursor", "antigravity"];
+export declare const tracedHosts: readonly ["claude-code", "codex", "cursor", "antigravity", "hermes"];
 export type TracedHost = (typeof tracedHosts)[number];
 export declare const tracedHostLabels: Record<TracedHost, string>;
 /** A run with no `end` this long after it started is not running, whatever its pid says. */

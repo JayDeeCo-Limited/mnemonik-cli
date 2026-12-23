@@ -278,7 +278,7 @@ it.each([
   [
     ['--accept-indexing'],
     '--hosts',
-    'Which coding tools should Mnemonik connect: Claude Code, Codex or Cursor?',
+    'Which coding tools should Mnemonik connect: Claude Code, Codex, Cursor, Antigravity or Hermes Agent?',
   ],
   [
     ['--accept-indexing', '--hosts=codex'],

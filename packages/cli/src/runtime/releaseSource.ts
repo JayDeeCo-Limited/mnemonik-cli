@@ -36,6 +36,7 @@ export const releasePackageNames = [
   '@mnemonik/codex-hooks',
   '@mnemonik/cursor-hooks',
   '@mnemonik/antigravity-hooks',
+  '@mnemonik/hermes-hooks',
 ] as const;
 export interface SignedReleaseManifest {
   schemaVersion: 1;

@@ -1,22 +1,22 @@
 {
   "schemaVersion": 1,
-  "version": "8.12.1",
+  "version": "8.13.0",
   "packages": {
     "@mnemonik/cli": {
-      "version": "8.12.1",
-      "integrity": "sha512-6aHSCVjpHtRu2Wmxk/k5RZI7QGhhChXpwOA9AW/Dk9uFEGM5f/CMprjsb8gsJPwrqZWeokzF8aTFoZ4+Ugo4xg=="
+      "version": "8.13.0",
+      "integrity": "sha512-sOkXrzPJ1ICWwdKJPnNMko7CPbsJ0omxDDUmA+MmvHOngFkvKdzhTnd1sPHxD36VADssyakXaMd1lvWUox4jxg=="
     },
     "@mnemonik/claude-code-hooks": {
-      "version": "0.9.465",
-      "integrity": "sha512-SBfG+WRJZehWiQ2Ofiyaffzf1qaM+zte8akT2RVnLYU3grieQmJXle4XAXlXn2ZyTD+nvz0HdHJ8345R0hlg7g=="
+      "version": "0.9.466",
+      "integrity": "sha512-5C9dd7YMigUGiXifkUN4+zCEIU/v+NmxrgE1aW0K5xgWuSvr5jYcPz5+Cib5E+JU7OfEQFIXPKKFXIWD/5sEbw=="
     },
     "@mnemonik/codex-hooks": {
-      "version": "0.8.435",
-      "integrity": "sha512-xRKR/mgcKLkgJmNl5VVvfJjeK9NdjkIVxDGdrxecE8p9Da+xRBs8RZZpQgjcsKgIEPzo+NesCLU+3MIB4keLBw=="
+      "version": "0.8.436",
+      "integrity": "sha512-4aOMXSdV+96+PfJJoUPCfXBJw61BcX+dwzlmvpo2lLDB1BzfwrQY/O0wNMijZI2KXWyarCcEtpDcRHZXGXGJLw=="
     },
     "@mnemonik/cursor-hooks": {
-      "version": "0.7.422",
-      "integrity": "sha512-x+yKku5wwURtzO3fKhBuMNvgmpSLZt7QMcoBvw11p2BSODSVTQ2yfAI0Co1Yx3/w2oQz1jU1Yq+9cHtqvy+B1Q=="
+      "version": "0.7.423",
+      "integrity": "sha512-lv4E52parAQCT7/XAau7proONj6qeXtm+iCouqRNjdpBIMZHGO7p5TEXFnRqTbFva5ezdNTT+VIo3/1umEx4dg=="
     }
   }
 }

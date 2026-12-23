@@ -111,6 +111,19 @@ function familyServer(initial: string) {
   };
 }
 
+it.runIf(process.platform !== 'win32')(
+  'signs in on a new account, where the folder that holds our state does not exist yet',
+  async () => {
+    const parent = await mkdtemp(join(tmpdir(), 'credentials-'));
+    dirs.push(parent);
+    const stateDir = join(parent, '.local', 'state', 'mnemonik');
+    await createCredentialAdapter({ stateDir }).putFamily('hook', pair('first'));
+    const { record } = credentialPaths(stateDir, familyId);
+    expect(await readFile(record, 'utf8')).toContain(familyId);
+    expect((await stat(stateDir)).mode & 0o777).toBe(0o700);
+  }
+);
+
 describe('secure credential storage', () => {
   it('uses the repository state-directory shapes on Linux, macOS, and Windows', () => {
     expect(stateDirectory('linux', {}, '/u')).toBe('/u/.local/state/mnemonik');

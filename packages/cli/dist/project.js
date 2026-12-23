@@ -7,7 +7,7 @@ import { basename, join } from 'node:path';
 import { cancelProjectSetup, createProjectSetupExecutor, } from '@mnemonik/local-setup';
 import { resolveProjectIdentity, selectRemote, } from '@mnemonik/shared';
 import { accountActions, createServerTransport, ServerActionRequiredError, signInFailureState, } from './transport/server.js';
-import { evaluateRoot } from './project/eligibility.js';
+import { evaluateRoot, hermesProjectName } from './project/eligibility.js';
 import { identityHash, ownerLabel, readExecutorState, saveCommandRecord, } from './project/records.js';
 /** A path as one shell word, quoted only when it needs to be. */
 const shellWord = (value) => /^[\w@%+=:,./-]+$/u.test(value) ? value : `"${value.replace(/(["\\$`])/gu, '\\$1')}"`;
@@ -512,7 +512,11 @@ async function runProjectCommandInner(input, deps, prompts) {
     // the one it is in (the nearest .mnemonik.json), as status reports it.
     const named = input.path !== undefined;
     const resolution = await executor.resolveProjectIdentity(cwd, named ? { namedRoot: true } : undefined);
-    const decision = await evaluateRoot(resolution, { cwd, home: deps.home });
+    const decision = await evaluateRoot(resolution, {
+        cwd,
+        home: deps.home,
+        allowHermesHome: true,
+    });
     if (!decision.allowed) {
         if (!input.json)
             for (const line of folderRefusalMessage(decision.reason, decision.root))
@@ -529,6 +533,7 @@ async function runProjectCommandInner(input, deps, prompts) {
         owner,
         allowCreate: input.command !== 'link',
         ...(named ? { namedRoot: true } : {}),
+        ...(decision.reason === 'hermes_home' ? { displayName: hermesProjectName(decision.root) } : {}),
     };
     if (input.command === 'setup') {
         if ((input.nonInteractive || input.json) && !input.apply) {

@@ -1,6 +1,7 @@
 export { CODEX_TRUST_MESSAGE } from './humanReason.js';
 import { cliCredentialStatus } from './auth/credentials.js';
 import { type McpAuthorization, type McpState } from './auth/status.js';
+import type { StoredAuthorization } from './auth/storedAuthorization.js';
 import { type CliSignIn, type HooksState, type ScannerAuthorizationState } from './authorizationWords.js';
 import { type ScannerReceipt } from './scanner/control.js';
 import { type ScannerServiceOptions } from './scanner/service.js';
@@ -13,8 +14,8 @@ import type { PreflightResult } from './preflight.js';
 import { type LaunchHost } from './install/adapters.js';
 import { type LauncherOptions, type LauncherStatus } from './launcher.js';
 export declare function localEditorStatus(home: string, env?: NodeJS.ProcessEnv): Promise<{
-    host: "antigravity" | "claude-code" | "codex" | "cursor";
-    name: "Antigravity" | "Claude Code" | "Codex" | "Cursor";
+    host: "antigravity" | "claude-code" | "codex" | "cursor" | "hermes";
+    name: "Antigravity" | "Claude Code" | "Codex" | "Cursor" | "Hermes Agent";
     marked: boolean;
     hooks: boolean;
     hooksDisabled?: true | undefined;
@@ -152,6 +153,13 @@ export interface CodingToolStatus {
      */
     personSteps: string[];
 }
+/**
+ * Mnemonik Companion in Hermes, as Hermes's own sign-in store has it. What the
+ * account's plan allows is the server's to say, when Companion is used.
+ */
+export type CompanionState = 'authorized' | 'not_authorized' | 'unchecked';
+export declare const companionState: (stored: StoredAuthorization) => CompanionState;
+export declare const companionLines: Record<CompanionState, string>;
 /** One line of the authorization block, with the evidence behind it. */
 export type AuthorizationEntry = ({
     component: 'mcp';
@@ -163,6 +171,11 @@ export type AuthorizationEntry = ({
     state: HooksState;
     line: string;
 } | {
+    component: 'companion';
+    host: string;
+    state: CompanionState;
+    line: string;
+} | {
     component: 'scanner';
     state: ScannerAuthorizationState;
     line: string;
@@ -172,8 +185,8 @@ export type AuthorizationEntry = ({
 } & CliSignIn);
 /** The coding tools installed on this machine: chosen at install or marked in their own settings. */
 export declare function installedCodingTools(home: string, stateDir: string): Promise<{
-    host: "antigravity" | "claude-code" | "codex" | "cursor";
-    name: "Antigravity" | "Claude Code" | "Codex" | "Cursor";
+    host: "antigravity" | "claude-code" | "codex" | "cursor" | "hermes";
+    name: "Antigravity" | "Claude Code" | "Codex" | "Cursor" | "Hermes Agent";
     marked: boolean;
     hooks: boolean;
     hooksDisabled?: true | undefined;
@@ -226,6 +239,8 @@ export declare function scannerAuthorization(stateDir: string, now?: number): Pr
 export declare function authorizationEntries(input: {
     tools: readonly CodingToolStatus[];
     mcp: ReadonlyMap<string, McpAuthorization>;
+    /** Undefined when Mnemonik Companion is not installed in Hermes. */
+    companion?: StoredAuthorization;
     conditions: readonly ReadinessCondition[];
     scanner: ScannerAuthorizationState;
     cli: CliSignIn;

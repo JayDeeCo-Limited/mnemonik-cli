@@ -55,6 +55,7 @@ export function editorAuthorizationRows(hosts = []) {
         ...(selected.has('antigravity')
             ? ['Antigravity      type /mcp, choose mnemonik, then sign in']
             : []),
+        ...(selected.has('hermes') ? ['Hermes Agent     run mnemonik connect hermes'] : []),
     ];
 }
 function editorAuthorizationLines(hosts = []) {
@@ -95,7 +96,7 @@ export function renderJourney(screen, output, v = {}) {
         done: authorization,
         indexing_done: ['  ✓ Indexing set up.', ''],
         indexing_skipped: [
-            '  ✓ Installed.',
+            ...(v.installed === false ? [] : ['  ✓ Installed.']),
             ...(authorization.length ? ['', ...authorization] : []),
             '  Indexing was skipped. Run mnemonik install to set it up later.',
             '',

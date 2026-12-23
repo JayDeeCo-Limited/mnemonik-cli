@@ -25,7 +25,7 @@ export interface OwnedTarget extends OwnedSet {
   editorVersion?: string;
   id: string;
   host: HostArtifact;
-  component: 'hooks' | 'mcp';
+  component: AdapterTarget['component'];
   scope: AdapterTarget['scope'];
   profilePath: string;
   home: string;
@@ -62,7 +62,7 @@ export async function readOwnership(state: string): Promise<Ownership> {
       (t) =>
         !t.id ||
         !t.profilePath ||
-        !['hooks', 'mcp'].includes(t.component) ||
+        !['hooks', 'mcp', 'companion'].includes(t.component) ||
         !Array.isArray(t.files) ||
         t.files.some((file) => file.created !== undefined && file.created !== true)
     )

@@ -23,6 +23,12 @@ export function protectedLocalPaths(platform = process.platform, env = process.e
     const localAppData = env.LOCALAPPDATA || win32.join(home, 'AppData', 'Local');
     const appData = env.APPDATA || win32.join(home, 'AppData', 'Roaming');
     const state = mnemonikStateDirectory(platform, env, home);
+    // Hermes keeps sign-in tokens and chat history throughout its home folder.
+    const hermes = [
+        path.join(home, '.hermes'),
+        ...(platform === 'win32' ? [win32.join(localAppData, 'hermes')] : []),
+        ...(env.HERMES_HOME ? [env.HERMES_HOME] : []),
+    ];
     const common = [
         state,
         path.join(home, '.mnemonik'),
@@ -30,6 +36,7 @@ export function protectedLocalPaths(platform = process.platform, env = process.e
         path.join(home, '.codex', 'auth.json'),
         path.join(home, '.cursor', 'mcp.json'),
         path.join(home, '.grok', 'mcp_credentials.json'),
+        ...hermes,
     ];
     const osPaths = platform === 'darwin'
         ? [path.join(home, 'Library', 'Keychains')]

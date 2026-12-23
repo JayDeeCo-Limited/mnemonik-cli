@@ -509,7 +509,7 @@ export function createProjectSetupExecutor(deps: ExecutorDependencies) {
             requestId: issued.requestId,
             action: 'create',
             operationId: record.operationId,
-            displayName: basename(root),
+            displayName: options.displayName ?? basename(root),
             owner: record.owner,
           });
           if (remote.status === 'ACTION_REQUIRED') return remote;

@@ -43,7 +43,7 @@ import { mnemonikStateDirectory } from './protectedPaths.js';
 import { ensureWindowsPrivateDirectorySync } from './runtimeSigners.js';
 import { scrubSecrets } from './secretPatterns.js';
 
-export type HookTraceHost = 'cursor' | 'claude-code' | 'codex' | 'antigravity';
+export type HookTraceHost = 'cursor' | 'claude-code' | 'codex' | 'antigravity' | 'hermes';
 
 /** Past this size the file is renamed to `<host>.jsonl.1` (replacing any older one). */
 export const HOOK_TRACE_MAX_BYTES = 2 * 1024 * 1024;

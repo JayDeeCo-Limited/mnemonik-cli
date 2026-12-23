@@ -1,7 +1,7 @@
 /**
  * Hook dispatcher HTTP timeout budgets + AbortSignal helper.
  *
- * Shared by the Claude Code, Codex, Cursor and Antigravity hook packages.
+ * Shared by the Claude Code, Codex, Cursor, Antigravity and Hermes hook packages.
  * Each host keeps its own event and payload shapes.
  */
 /**
@@ -51,6 +51,7 @@ export declare const HOST_HOOK_TIMEOUT_MS: {
     readonly codex: 5000;
     readonly cursor: 30000;
     readonly antigravity: 10000;
+    readonly hermes: 10000;
 };
 export type HookHost = keyof typeof HOST_HOOK_TIMEOUT_MS;
 /**

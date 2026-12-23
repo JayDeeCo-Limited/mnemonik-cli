@@ -1,0 +1,1 @@
+{"version":3,"file":"hermesGateway.d.ts","sourceRoot":"","sources":["../../src/install/hermesGateway.ts"],"names":[],"mappings":"AAEA,4EAA4E;AAC5E,MAAM,WAAW,aAAa;IAC5B,OAAO,IAAI,OAAO,CAAC,OAAO,CAAC,CAAC;IAC5B,sEAAsE;IACtE,OAAO,IAAI,OAAO,CAAC,OAAO,CAAC,CAAC;CAC7B;AACD,eAAO,MAAM,sBAAsB,oCAAoC,CAAC;AAExE,eAAO,MAAM,aAAa,EAAE,aAa3B,CAAC"}

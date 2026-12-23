@@ -13,7 +13,7 @@ import {
   type Signer,
 } from './runtimeSigners.js';
 
-export type HostArtifact = 'claude-code' | 'codex' | 'cursor' | 'antigravity';
+export type HostArtifact = 'claude-code' | 'codex' | 'cursor' | 'antigravity' | 'hermes';
 export type Artifact = 'cli' | 'scanner' | HostArtifact;
 export type Reason =
   | 'digest_mismatch'
@@ -174,7 +174,11 @@ export class RuntimeReader {
     this.state = resolve(state);
   }
   pointerPath(artifact: Artifact): string {
-    if (!['cli', 'scanner', 'claude-code', 'codex', 'cursor', 'antigravity'].includes(artifact))
+    if (
+      !['cli', 'scanner', 'claude-code', 'codex', 'cursor', 'antigravity', 'hermes'].includes(
+        artifact
+      )
+    )
       throw new RuntimeError('permission');
     return join(this.state, 'runtimes', artifact, 'current');
   }

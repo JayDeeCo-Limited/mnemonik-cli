@@ -229,6 +229,8 @@ export class SecureFiles {
   async ensureParent(path: string): Promise<void> {
     const absolute = this.assertInsideState(path);
     await this.inspect(absolute, true, true);
+    // A new account may not have the folder our state folder goes in, such as ~/.local/state.
+    await mkdir(dirname(this.stateDir), { recursive: true, mode: 0o700 });
     for (const component of this.components(dirname(absolute))) {
       if (component === this.stateDir || component.startsWith(`${this.stateDir}${sep}`))
         await this.makeDirectory(component);

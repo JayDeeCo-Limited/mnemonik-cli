@@ -267,6 +267,29 @@ export class Journal implements AdapterWriter {
     target.status = 'committed';
     await this.event('committed', target.id);
   }
+  /**
+   * A file its own program writes. The backup already exists; what the program
+   * wrote becomes the proposal once it has run, even when it failed halfway, so
+   * a rollback recognises the file and can put the original back.
+   */
+  async commitRun(target: Target, run: () => Promise<void>): Promise<Buffer | null> {
+    if (digest(await bytesAt(target.path)) !== target.beforeHash)
+      throw new Error(`File changed outside install: ${target.path}`);
+    await this.event('commit_intent', target.id);
+    let written: Buffer | null = null;
+    try {
+      await run();
+    } finally {
+      written = await bytesAt(target.path);
+      target.proposedHash = digest(written);
+      if (written) await atomicWrite(target.proposed, written);
+      else await rm(target.proposed, { force: true });
+      await this.event('commit_written', target.id);
+    }
+    target.status = 'committed';
+    await this.event('committed', target.id);
+    return written;
+  }
   async restore(target: Target) {
     if (target.status === 'restored') return;
     if (digest(await bytesAt(target.backup)) !== target.beforeHash)

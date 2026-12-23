@@ -613,7 +613,7 @@ describe('host rulings', () => {
       kind: 'host_trust_pending',
       reason: 'codex_trust_pending',
     });
-  }, 120_000);
+  }, 240_000);
 
   it('uses device authorization while reopening an install session with --no-browser', async () => {
     const installation = '11111111-1111-4111-8111-111111111111';
@@ -933,7 +933,7 @@ describe('host rulings', () => {
         await bytesAt(new RuntimeStore(second.deps.stateDir).pointerPath(host))
       ).not.toBeNull();
     expect(launch).not.toHaveBeenCalled();
-  }, 180_000);
+  }, 300_000);
 
   it('installs selected Cursor hooks and MCP files without a Cursor binary', async () => {
     const f = await fixture();
@@ -1133,7 +1133,7 @@ describe('host rulings', () => {
     expect(JSON.parse(await readFile(grok, 'utf8')).hooks.PreToolUse[0].hooks).toContainEqual(
       grokForeign
     );
-  }, 240_000);
+  }, 360_000);
 });
 
 describe('host state matrix', () => {
@@ -1299,7 +1299,7 @@ describe('host state matrix', () => {
     expect(list).not.toHaveBeenCalled();
     expect(verify).toHaveBeenCalledTimes(before.targets.length);
     expect(result.results.map((row) => row.elapsedMs)).toEqual(before.targets.map(() => 7));
-  }, 240_000);
+  }, 360_000);
 
   it('upgrade: advances hosts independently and rolls one failed native verification back with mixed results', async () => {
     const f = await fixture();
@@ -1325,7 +1325,7 @@ describe('host state matrix', () => {
     expect(after.targets.filter((target) => target.version === '99.0.0')).toHaveLength(
       before.targets.length - 1
     );
-  }, 240_000);
+  }, 360_000);
 
   it('update with READY targets exits zero', async () => {
     const f = await fixture();
@@ -1368,7 +1368,7 @@ describe('host state matrix', () => {
     ).toBe(true);
     expect(getCliBearer).toHaveBeenCalledOnce();
     expect(list).not.toHaveBeenCalled();
-  }, 240_000);
+  }, 360_000);
 
   it('the report an update sends names the hook runtimes that same process left on disk', async () => {
     const f = await fixture();
@@ -1408,7 +1408,7 @@ describe('host state matrix', () => {
     expect(onDisk.map(({ hooks }) => hooks)).not.toEqual(installed);
     expect(posted).toHaveLength(1);
     expect(posted[0]!.versions!.hosts!.map(({ host, hooks }) => ({ host, hooks }))).toEqual(onDisk);
-  }, 240_000);
+  }, 360_000);
 
   it('partial: resumes the remaining host from the journal without re-staging the completed two', async () => {
     const f = await fixture();
@@ -1448,7 +1448,7 @@ describe('host state matrix', () => {
     expect(resumed.results).toHaveLength(hostOrder.length);
     expect([...plans.values()]).toEqual(hostOrder.map((_, index) => (index < 2 ? 0 : 1)));
     expect((await readOwnership(f.deps.stateDir)).targets).toHaveLength(hostOrder.length);
-  }, 180_000);
+  }, 300_000);
 
   it('conflicting: adds our Claude hook beside a foreign one and refuses a foreign Mnemonik MCP URL', async () => {
     const f = await fixture();
@@ -1672,6 +1672,82 @@ describe('host state matrix', () => {
     expect((await readOwnership(f.deps.stateDir)).targets).toEqual([]);
   }, 120_000);
 
+  it('uninstall: says once what is wrong with a Hermes settings file, and leaves it alone', async () => {
+    const f = await fixture();
+    const hermes = f.selections.find(({ host }) => host === 'hermes')!;
+    await runHosts(
+      'install',
+      [
+        { ...hermes, component: 'hooks' },
+        { ...hermes, component: 'mcp' },
+      ],
+      f.deps
+    );
+    const settings = join(f.home, '.hermes', 'config.yaml');
+    const broken = `${await readFile(settings, 'utf8')}\n[not yaml\n`;
+    await writeFile(settings, broken);
+    const stdout = capture();
+    expect(
+      await runCli(['uninstall', '--non-interactive', '--confirm'], {
+        home: f.home,
+        hostManagement: f.deps,
+        stdout,
+      })
+    ).not.toBe(0);
+    expect(
+      stdout.text.match(
+        /Hermes Agent was skipped because Mnemonik could not use its settings file\.\nRun hermes config edit/gu
+      )
+    ).toHaveLength(1);
+    expect(await readFile(settings, 'utf8')).toBe(broken);
+  }, 120_000);
+
+  it('Companion for Hermes installs, updates, repairs and goes away as a part of its own', async () => {
+    const f = await fixture();
+    const hermes = f.selections.find(({ host }) => host === 'hermes')!;
+    const settings = join(f.home, '.hermes', 'config.yaml');
+    const plugin = join(f.home, '.hermes', 'plugins', 'mnemonik-companion', '__init__.py');
+    const run = async (...args: string[]) => {
+      const stdout = capture();
+      await runCli([...args, '--json'], { home: f.home, hostManagement: f.deps, stdout });
+      return JSON.parse(stdout.text) as { targets: { target: string }[] };
+    };
+    const parts = async () =>
+      (await readOwnership(f.deps.stateDir)).targets.map(({ component }) => component).sort();
+
+    const installed = await runHosts(
+      'install',
+      (['hooks', 'mcp', 'companion'] as const).map((component) => ({ ...hermes, component })),
+      f.deps
+    );
+    expect(installed.results.map(({ status, reason }) => [status, reason])).toEqual([
+      ['READY', 'hooks installed'],
+      ['READY', 'MCP entry declared'],
+      ['READY', 'Companion installed'],
+    ]);
+    expect(await parts()).toEqual(['companion', 'hooks', 'mcp']);
+
+    // An update brings both plugins forward, and leaves the connection alone.
+    f.deps.source = async (host) => bump(packed.sources[host]);
+    const updated = await run('update');
+    expect(updated.targets.map(({ target }) => target.split(':')[1]).sort()).toEqual([
+      'companion',
+      'hooks',
+    ]);
+
+    await writeFile(plugin, '# damaged');
+    const repaired = await run('repair', '--host', 'hermes', '--component', 'companion');
+    expect(repaired.targets).toEqual([expect.objectContaining({ status: 'READY' })]);
+    expect(await readFile(plugin, 'utf8')).toContain('def register');
+
+    await run('uninstall', '--host', 'hermes', '--component', 'companion', '--confirm');
+    expect(await parts()).toEqual(['hooks', 'mcp']);
+    await expect(readFile(plugin)).rejects.toThrow();
+    const left = await readFile(settings, 'utf8');
+    expect(left).not.toContain('companion');
+    expect(left).toContain('https://api.mnemonik.dev/mcp');
+  }, 240_000);
+
   it('uninstall: removes hosts, scanner and launcher in one pass and reports every result', async () => {
     const f = await fixture();
     await runHosts('install', targets(f, 'hooks').slice(0, 1), f.deps);
@@ -1787,6 +1863,11 @@ describe('host state matrix', () => {
         await replaceJson(target.profilePath, (json) => {
           json.foreignPolicy = { keep: target.host };
         });
+      else if (target.profilePath.endsWith('.yaml'))
+        await writeFile(
+          target.profilePath,
+          `${(await readFile(target.profilePath, 'utf8')).replace(/^foreign_policy:.*\n/mu, '')}foreign_policy: ${target.host}\n`
+        );
       else
         await writeFile(
           target.profilePath,

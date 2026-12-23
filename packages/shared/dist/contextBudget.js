@@ -5,6 +5,7 @@ export const REFLEX_NOTE_BUDGET_BYTES = {
     codex: 6_000,
     cursor: 6_000,
     antigravity: 6_000,
+    hermes: 6_000,
 };
 const JOINER = '\n\n';
 const NOT_REACHED_PREFIX = '... more to recall: ';

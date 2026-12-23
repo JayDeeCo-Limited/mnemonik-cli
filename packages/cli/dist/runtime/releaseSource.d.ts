@@ -11,7 +11,7 @@ export interface ReleaseManifest {
  * stays at the four names that CLIs released before Antigravity require exactly
  * (scripts/release-artifacts.mjs), so those CLIs can still update.
  */
-export declare const releasePackageNames: readonly ['@mnemonik/cli', '@mnemonik/claude-code-hooks', '@mnemonik/codex-hooks', '@mnemonik/cursor-hooks', '@mnemonik/antigravity-hooks'];
+export declare const releasePackageNames: readonly ['@mnemonik/cli', '@mnemonik/claude-code-hooks', '@mnemonik/codex-hooks', '@mnemonik/cursor-hooks', '@mnemonik/antigravity-hooks', '@mnemonik/hermes-hooks'];
 export interface SignedReleaseManifest {
     schemaVersion: 1;
     version: string;

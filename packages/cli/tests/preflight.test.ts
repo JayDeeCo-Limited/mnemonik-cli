@@ -170,11 +170,16 @@ describe('preflight', () => {
 it('discovers host profiles and a project-only Antigravity MCP declaration', async () => {
   const home = join(tmpdir(), 'discovery');
   const project = join(home, 'project');
-  const env = { CLAUDE_CONFIG_DIR: join(home, 'profile'), CODEX_HOME: join(home, 'codex') };
+  const env = {
+    CLAUDE_CONFIG_DIR: join(home, 'profile'),
+    CODEX_HOME: join(home, 'codex'),
+    HERMES_HOME: join(home, 'hermes-work'),
+  };
   const expected = [
     { host: 'claude-code', path: join(env.CLAUDE_CONFIG_DIR, '.claude.json') },
     { host: 'codex', path: join(env.CODEX_HOME, 'hooks.json') },
     { host: 'antigravity', path: join(project, '.agents', 'mcp_config.json') },
+    { host: 'hermes', path: join(env.HERMES_HOME, 'config.yaml') },
   ];
   expect(
     await detectEditors(

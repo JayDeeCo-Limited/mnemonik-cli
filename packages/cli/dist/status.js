@@ -13,6 +13,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse as parseToml, TomlError } from 'smol-toml';
+import { parse as parseYaml, YAMLParseError } from 'yaml';
 import { devReadiness, expectedScannerDisclosureVersion } from './runtime/releaseSource.js';
 import { pendingProjectSetup } from '@mnemonik/shared/hook-runtime';
 import { basename, isAbsolute, relative, resolve } from 'node:path';
@@ -61,9 +62,13 @@ export async function localEditorStatus(home, env = process.env) {
         const [hooksRaw, mcpRaw] = await Promise.all([read(hooksFile), read(mcpFile)]);
         let commands = [];
         let hooksDisabled = false;
+        let pluginEntry;
         try {
             const config = JSON.parse(hooksRaw ?? '{}');
-            commands = hookCommands(config, `${host}-hooks`);
+            // Hermes's plugin starts the hooks from a list of arguments, with no shell between.
+            const plugin = host === 'hermes' && Array.isArray(config?.command) ? config.command : [];
+            pluginEntry = typeof plugin[1] === 'string' ? plugin[1] : undefined;
+            commands = hookCommands(plugin.length ? { command: plugin.join(' ') } : config, `${host}-hooks`);
             if (host === 'claude-code' && config?.disableAllHooks === true)
                 hooksDisabled = true;
         }
@@ -72,14 +77,23 @@ export async function localEditorStatus(home, env = process.env) {
         }
         const hooks = commands.length > 0 &&
             (await Promise.all(commands.map(async (command) => {
-                const target = hookTarget(command);
+                const target = pluginEntry ?? hookTarget(command);
                 return !!target && (await stat(target).catch(() => null))?.isFile() === true;
             }))).every(Boolean);
         let declaration;
         // A settings file the tool cannot read is not a missing connection: say so, and where.
         let unreadable;
         try {
-            const config = host === 'codex' ? parseToml(mcpRaw ?? '') : JSON.parse(mcpRaw ?? '{}');
+            const config = host === 'codex'
+                ? parseToml(mcpRaw ?? '')
+                : host === 'hermes'
+                    ? (parseYaml(mcpRaw ?? '') ?? {})
+                    : JSON.parse(mcpRaw ?? '{}');
+            // Hermes loads only the plugins its settings name.
+            if (host === 'hermes' && commands.length) {
+                const listed = (value) => Array.isArray(value) && value.includes('mnemonik');
+                hooksDisabled = !listed(config.plugins?.enabled) || listed(config.plugins?.disabled);
+            }
             if (host === 'codex' &&
                 (config.features?.hooks === false || config.features?.codex_hooks === false))
                 hooksDisabled = true;
@@ -98,6 +112,10 @@ export async function localEditorStatus(home, env = process.env) {
                     .replace(/\.?$/u, '.');
                 unreadable = `${name} settings file ${mcpFile === join(home, '.codex', 'config.toml') ? '~/.codex/config.toml' : mcpFile} is not valid TOML (line ${error.line}, column ${error.column}): ${reason}`;
             }
+            if (host === 'hermes' && error instanceof YAMLParseError) {
+                const at = error.linePos?.[0];
+                unreadable = `${name} settings file ${mcpFile === join(home, '.hermes', 'config.yaml') ? '~/.hermes/config.yaml' : mcpFile} is not valid YAML${at ? ` (line ${at.line}, column ${at.col})` : ''}: ${error.message.split(/ at line |\n/u)[0]?.replace(/\.?$/u, '.')}`;
+            }
             /* Otherwise report the connection as missing below. */
         }
         // The authorization the hooks use, when their command names it.
@@ -111,7 +129,8 @@ export async function localEditorStatus(home, env = process.env) {
             // presence of ~/.codex or a project-local .cursor is not a choice.
             marked: commands.length > 0 ||
                 object(declaration) ||
-                (!!unreadable && /mcp_servers\s*\.\s*["']?mnemonik/u.test(mcpRaw ?? '')),
+                (!!unreadable &&
+                    (host === 'hermes' ? /^\s+mnemonik\s*:/mu : /mcp_servers\s*\.\s*["']?mnemonik/u).test(mcpRaw ?? '')),
             hooks: hooks && !hooksDisabled,
             ...(hooksDisabled ? { hooksDisabled: true } : {}),
             ...(credentialFamily ? { credentialFamily } : {}),
@@ -132,6 +151,7 @@ export const mcpTurnOnAction = {
     codex: 'Open ~/.codex/config.toml, find mnemonik and set enabled = true.',
     cursor: 'In Grok Build Desktop (Cursor), open Customize, MCPs, then turn on mnemonik.',
     antigravity: 'In Antigravity, type /mcp, choose mnemonik, then turn it on.',
+    hermes: 'Run: hermes mcp enable mnemonik',
 };
 /** What a person does about a settings file the coding tool cannot read. */
 export const UNREADABLE_SETTINGS_ACTION = 'Run mnemonik repair; if it cannot fix the file, correct that line by hand.';
@@ -161,9 +181,9 @@ export async function localInstallationConditions(home, stateDir, launcherOption
     });
     if ((await launcherStatus({ stateDir, home, ...launcherOptions })).ownership !== 'ours')
         issue('The mnemonik command is missing.', 'Run npx -y @mnemonik/cli@latest install to restore it.');
-    const owned = (await readOwnership(stateDir)).targets.map((target) => target.host);
-    const editors = (await localEditorStatus(home)).filter((editor) => editor.marked || owned.includes(editor.host));
-    if (!editors.length)
+    const { targets } = await readOwnership(stateDir);
+    const editors = await installedCodingTools(home, stateDir);
+    if (!editors.length && !targets.some((target) => target.component === 'companion'))
         issue('No coding tool connections were found.', 'Run mnemonik install to set them up again.');
     for (const editor of editors) {
         if (editor.hooksDisabled)
@@ -173,7 +193,9 @@ export async function localInstallationConditions(home, stateDir, launcherOption
                 reason: `${editor.name} hooks are turned off.`,
                 action: editor.host === 'codex'
                     ? 'Review the hooks setting under [features] in your Codex config.toml.'
-                    : 'Review disableAllHooks in your Claude Code settings.json.',
+                    : editor.host === 'hermes'
+                        ? 'Run: hermes plugins enable mnemonik'
+                        : 'Review disableAllHooks in your Claude Code settings.json.',
             });
         else if (!editor.hooks)
             issue(`${editor.name} hooks are missing.`, 'Run mnemonik install to set them up again.', editor.host);
@@ -725,6 +747,16 @@ export async function collectStatusDocument(input) {
     };
 }
 const serializeReadiness = (input) => devReadiness(baseReadiness(input));
+export const companionState = (stored) => stored.state === 'authorized' || stored.state === 'renewable'
+    ? 'authorized'
+    : stored.state === 'missing'
+        ? 'not_authorized'
+        : 'unchecked';
+export const companionLines = {
+    authorized: 'Hermes Agent Companion: authorized.',
+    not_authorized: 'Hermes Agent Companion: not authorized. Run: mnemonik connect hermes',
+    unchecked: 'Hermes Agent Companion: installed. Its authorization could not be checked.',
+};
 /**
  * How a tool whose MCP connection is not authorized gets authorized again: a
  * step inside the tool for the tools only the person can authorize (Claude
@@ -737,9 +769,15 @@ function signInFix(host) {
         ? { step: signIn.step }
         : { command: `mnemonik connect ${host}` };
 }
+/** The coding tools the installer connected. Mnemonik Companion alone connects none. */
+async function ownedCodingTools(stateDir) {
+    return (await readOwnership(stateDir)).targets
+        .filter((target) => target.component !== 'companion')
+        .map((target) => target.host);
+}
 /** The coding tools installed on this machine: chosen at install or marked in their own settings. */
 export async function installedCodingTools(home, stateDir) {
-    const owned = (await readOwnership(stateDir)).targets.map((target) => target.host);
+    const owned = await ownedCodingTools(stateDir);
     return (await localEditorStatus(home)).filter((editor) => editor.marked || owned.includes(editor.host));
 }
 const hookConditionKinds = new Set([
@@ -922,6 +960,10 @@ export function authorizationEntries(input) {
             state: tool.hooks,
             line: hooksLine(tool.name, tool.hooks, stepped(tool.host, hookConditionKinds)),
         });
+    }
+    if (input.companion) {
+        const state = companionState(input.companion);
+        entries.push({ component: 'companion', host: 'hermes', state, line: companionLines[state] });
     }
     entries.push({
         component: 'scanner',

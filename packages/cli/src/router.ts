@@ -119,6 +119,16 @@ import {
 } from './auth/claudeCodeSignIn.js';
 import { codexStoredAuthorization, type CodexStoreOptions } from './auth/codexAuthorization.js';
 import { cursorStoredAuthorization, type CursorStoreOptions } from './auth/cursorAuthorization.js';
+import {
+  hermesGateway,
+  HERMES_RESTART_COMMAND,
+  type HermesGateway,
+} from './install/hermesGateway.js';
+import {
+  hermesStoredAuthorization,
+  type HermesServer,
+  type HermesStoreOptions,
+} from './auth/hermesAuthorization.js';
 import type { StoredAuthorization } from './auth/storedAuthorization.js';
 import { authorizeStep, mcpLine, storeNote, type CliSignIn } from './authorizationWords.js';
 import { installationEmail } from './installation.js';
@@ -137,6 +147,8 @@ import { chooseHostProfile, simulatedInstall, terminalInstallUI } from './instal
 import {
   CODEX_TRUST_MESSAGE,
   authorizationEntries,
+  companionLines,
+  companionState,
   codingToolStatuses,
   collectStatusDocument,
   hookAuthorizations,
@@ -258,12 +270,60 @@ export const stillWatchedLine = (root: string): string =>
   `The folder is still being indexed. Run mnemonik remove ${root} to stop that.`;
 export const identityFileKeptLine =
   "This folder's .mnemonik.json still points at the deleted project. Connecting the folder again creates a new project.";
-export const CODEX_SIGNED_IN_MESSAGE = 'Codex MCP: authorized.';
+export const signedInMessage = (tool: string): string => `${tool} MCP: authorized.`;
 /** For the agent running `connect --json`: what to do with the link it was given. */
-export const SIGN_IN_LINK_REASON =
-  'Give this link to the person to authorize Codex MCP. This command finishes when they do.';
-export const CONNECT_NOT_APPROVED_MESSAGE =
-  'Codex MCP was not authorized in time. Run mnemonik connect codex to try again.';
+export const signInLinkReason = (tool: string): string =>
+  `Give this link to the person to authorize ${tool} MCP. This command finishes when they do.`;
+export const connectNotApprovedMessage = (tool: string, host: string): string =>
+  `${tool} MCP was not authorized in time. Run mnemonik connect ${host} to try again.`;
+/** Mnemonik Companion is a connection of its own, with its own sign-in. */
+export const COMPANION_SIGNED_IN = 'Hermes Agent Companion: authorized.';
+const COMPANION_LINK_REASON =
+  'Give this link to the person to authorize Mnemonik Companion in Hermes Agent. This command finishes when they do.';
+const COMPANION_NOT_APPROVED =
+  'Mnemonik Companion was not authorized in time. Run mnemonik connect hermes to try again.';
+/** Tools whose own command signs them in without a person at this terminal. */
+const loginCommands: Partial<Record<(typeof hostOrder)[number], readonly string[]>> = {
+  codex: ['codex', 'mcp', 'login', 'mnemonik'],
+  hermes: ['hermes', 'mcp', 'login', 'mnemonik', '--flow', 'browser'],
+};
+/** What to do when `connect hermes` could not start Hermes's sign-in itself. */
+export const hermesLoginSteps = (server: HermesServer): string[] => [
+  `Run: hermes mcp login ${server}`,
+  `On a computer with no browser, run: hermes mcp login ${server} --flow device`,
+];
+/** One sign-in that `connect` runs for the person, and what it says about it. */
+interface EditorSignIn {
+  command: readonly string[];
+  signedIn: string;
+  linkReason: string;
+  notApproved: string;
+}
+export const HERMES_RESTART_QUESTION =
+  'Hermes is running and connects to Mnemonik after a restart. Restart it now? [y/N]';
+export const HERMES_RESTART_LATER = `Restart Hermes to finish: ${HERMES_RESTART_COMMAND}`;
+
+/**
+ * A Hermes that is already running keeps the connections it started with.
+ * Restarting interrupts its chats, so only the person decides when. Returns
+ * what is still to do, if anything.
+ */
+async function finishHermesSignIn(
+  parsed: Parsed,
+  deps: CliDependencies,
+  output: Output
+): Promise<string | undefined> {
+  const gateway = deps.hermesGateway ?? hermesGateway;
+  if (!(await gateway.running())) return undefined;
+  if (!personPresent(parsed, deps)) return HERMES_RESTART_LATER;
+  output.line(HERMES_RESTART_QUESTION);
+  const readline = createInterface({ input: deps.input ?? process.stdin, terminal: false });
+  const answer = String((await readline[Symbol.asyncIterator]().next()).value ?? '').trim();
+  readline.close();
+  return /^(?:y|yes)$/iu.test(answer) && (await gateway.restart())
+    ? undefined
+    : HERMES_RESTART_LATER;
+}
 
 export function maintenanceExitCode(results: readonly Pick<HostResult, 'status'>[]): number {
   if (results.some((result) => result.status === 'FAILED')) return 1;
@@ -695,6 +755,8 @@ export interface CliDependencies {
   /** The npm registry, for the status update hint. */
   registryFetch?: typeof fetch;
   editorLogin?: EditorLoginOverrides;
+  /** The running Hermes that `connect hermes` offers to restart. */
+  hermesGateway?: HermesGateway;
   cliAuth?: {
     signIn(): Promise<unknown>;
     getCliBearer(): Promise<string | { status: string; reason: string }>;
@@ -720,6 +782,8 @@ export interface CliDependencies {
   codexStore?: Omit<CodexStoreOptions, 'home'>;
   /** Where Cursor's own stored authorization is read: this platform, environment and node:sqlite by default. */
   cursorStore?: Omit<CursorStoreOptions, 'home'>;
+  /** How `status`, `connect` and `auth status` read Hermes's stored MCP authorization. */
+  hermesStore?: Omit<HermesStoreOptions, 'home'>;
   /** `hooks log --follow` stops when this aborts (Ctrl-C by default); the clock and pid probe for tests. */
   hooksLog?: {
     signal?: AbortSignal;
@@ -847,7 +911,7 @@ async function runHostCommand(
   const fullUninstall = command === 'uninstall' && !host && !component;
   if (
     (host && !hostOrder.includes(host as never)) ||
-    (component && !['hooks', 'mcp'].includes(String(component)))
+    (component && !['hooks', 'mcp', 'companion'].includes(String(component)))
   )
     return usageFailure(
       output,
@@ -884,7 +948,7 @@ async function runHostCommand(
     await ensureCliAuth(deps, output, parsed.flags.has('no-browser'), false);
     selections = [...new Set(names)].flatMap((name) =>
       [...new Set(components)].map((component) => ({
-        component: component as 'hooks' | 'mcp',
+        component: component as HostSelection['component'],
         host: name as HostSelection['host'],
         scope: 'user',
         home: deps.home ?? homedir(),
@@ -896,10 +960,13 @@ async function runHostCommand(
       state,
       host ? String(host) : undefined,
       undefined,
-      command === 'update' ? 'hooks' : component ? String(component) : undefined
+      component ? String(component) : undefined
     );
-    resolved.selected = resolved.selected.filter((target) =>
-      hostOrder.includes(target.host as never)
+    resolved.selected = resolved.selected.filter(
+      (target) =>
+        hostOrder.includes(target.host as never) &&
+        // An MCP connection holds nothing that comes with a release.
+        (command !== 'update' || target.component !== 'mcp')
     );
     resolved.ambiguous = resolved.ambiguous.filter((profile) =>
       resolved.selected.some((target) => target.profilePath === profile)
@@ -1232,8 +1299,20 @@ async function runHostCommand(
         ))
           output.line(line);
     } else {
+      const hermesSaid = new Set<string>();
       for (const target of result.results)
         if (
+          target.status !== 'READY' &&
+          target.action &&
+          /^(?:invalid_hermes_config|hermes_[a-z_]+)$/u.test(target.reason)
+        ) {
+          // Hermes's hooks and connection share one settings file, so one fault is said once.
+          if (hermesSaid.has(target.reason)) continue;
+          hermesSaid.add(target.reason);
+          const known = humanReport(`hermes: ${target.reason}.`);
+          output.line(known.includes(' was skipped ') ? known : 'Hermes Agent was skipped.');
+          output.line(target.action);
+        } else if (
           target.status !== 'READY' &&
           target.detail &&
           /^(?:invalid_mcp_toml|mcp_toml_write_refused)$/u.test(target.reason)
@@ -1647,6 +1726,7 @@ async function storedAuthorizations(
     // Antigravity keeps its MCP sign-in in its own token store, which no reader
     // here understands yet; the server's record answers for it.
     antigravity: async () => undefined,
+    hermes: () => hermesStoredAuthorization({ home, ...deps.hermesStore }),
   };
   return new Map(
     await Promise.all(
@@ -1654,6 +1734,13 @@ async function storedAuthorizations(
     )
   );
 }
+
+/** What Hermes stores for Mnemonik Companion; undefined when it is not connected there. */
+const storedCompanion = (deps: CliDependencies): Promise<StoredAuthorization | undefined> =>
+  hermesStoredAuthorization(
+    { home: deps.home ?? homedir(), ...deps.hermesStore },
+    'mnemonik-companion'
+  ).catch(() => undefined);
 
 /**
  * Everything `status`, `connect` and `auth status` say about authorization on
@@ -2551,7 +2638,7 @@ export async function runCli(args: string[], deps: CliDependencies = {}): Promis
         output,
         parsed,
         { reason: 'invalid_value', path: ['hooks', 'log'], detail: String(host) },
-        `Unknown coding tool: ${String(host)}. Use claude-code, codex, cursor or antigravity.`
+        `Unknown coding tool: ${String(host)}. Use claude-code, codex, cursor, antigravity or hermes.`
       );
     const lastFlag = parsed.flags.get('last');
     const last = lastFlag === undefined ? 20 : Number(lastFlag);
@@ -2627,7 +2714,7 @@ export async function runCli(args: string[], deps: CliDependencies = {}): Promis
       reportCurrentInstallation(deps, output, document)
     );
     reportSent.catch(() => undefined);
-    const [document, evidence, hint] = await Promise.all([
+    const [document, evidence, companion, hint] = await Promise.all([
       documentRead,
       authorizationEvidence(
         deps,
@@ -2638,6 +2725,7 @@ export async function runCli(args: string[], deps: CliDependencies = {}): Promis
             hostOrder.includes(host as (typeof hostOrder)[number])
           )
       ),
+      storedCompanion(deps),
       cliUpdateHint(store, version, { fetcher: deps.registryFetch }),
     ]);
     const tools = codingToolStatuses(
@@ -2656,6 +2744,7 @@ export async function runCli(args: string[], deps: CliDependencies = {}): Promis
     const authorizations = authorizationEntries({
       tools,
       mcp: evidence.mcp,
+      ...(companion ? { companion } : {}),
       conditions: shown.conditions ?? [],
       scanner,
       cli: evidence.cli,
@@ -2711,56 +2800,95 @@ export async function runCli(args: string[], deps: CliDependencies = {}): Promis
         ? (await authorizationEvidence(deps, output, [host])).mcp.get(host)
         : undefined;
     const json = parsed.flags.has('json');
-    if (
-      mcp &&
+    const connected =
+      !!mcp &&
       ['authorized', 'authorized_elsewhere', 'store_unchecked', 'server_unchecked'].includes(
         mcp.state
-      )
-    ) {
-      const line = mcpLine(tool, host, mcp);
+      );
+    const companion = host === 'hermes' ? await storedCompanion(deps) : undefined;
+    const companionPending = !!companion && companionState(companion) === 'not_authorized';
+    if (!companionPending && ((mcp && connected) || (companion && editor?.mcp === 'missing'))) {
+      const line = [
+        ...(mcp && connected ? [mcpLine(tool, host, mcp)] : []),
+        ...(companion ? [companionLines[companionState(companion)]] : []),
+      ].join(' ');
       if (json) output.json({ status: 'READY', reason: line, mcp });
       else output.line(line);
       return 0;
     }
-    // Only Codex has a headless login command, so only Codex can be authorized
+    // Codex and Hermes have a headless login command, so they can be authorized
     // from here; the others print their own instructions as before. An agent
     // runs this for the person, with --json and without a terminal, so under
     // --json the link comes first as its own line for the agent to hand over.
-    if (host === 'codex' && editor?.mcp === 'ready') {
+    const loginCommand = loginCommands[host];
+    const logins: EditorSignIn[] = [];
+    if (loginCommand && editor?.mcp === 'ready' && !connected)
+      logins.push({
+        command: loginCommand,
+        signedIn: signedInMessage(tool),
+        linkReason: signInLinkReason(tool),
+        notApproved: connectNotApprovedMessage(tool, host),
+      });
+    if (companionPending)
+      logins.push({
+        command: ['hermes', 'mcp', 'login', 'mnemonik-companion', '--flow', 'browser'],
+        signedIn: COMPANION_SIGNED_IN,
+        linkReason: COMPANION_LINK_REASON,
+        notApproved: COMPANION_NOT_APPROVED,
+      });
+    const signedIn: string[] = [];
+    if (logins.length) {
       const bearer = await auth(deps, output, false)
         .getCliBearer()
         .catch(() => undefined);
-      if (typeof bearer === 'string') {
+      for (const login of typeof bearer === 'string' ? logins : []) {
         const outcome = await runEditorLogin({
-          command: ['codex', 'mcp', 'login', 'mnemonik'],
+          command: login.command,
           apiOrigin: apiOrigin(),
           issuer: process.env.MNEMONIK_OAUTH_ISSUER ?? 'https://auth.mnemonik.ai',
-          bearer: () => Promise.resolve(bearer),
+          bearer: () => Promise.resolve(String(bearer)),
           print: (line) => {
             if (!json) output.line(line);
             else if (/^https?:\/\//u.test(line))
-              output.json({ status: 'SIGN_IN_LINK', url: line, reason: SIGN_IN_LINK_REASON });
+              output.json({ status: 'SIGN_IN_LINK', url: line, reason: login.linkReason });
           },
           fetch: deps.grantFetch,
           ...deps.editorLogin,
         });
-        if (outcome === 'signed_in') {
-          if (json) output.json({ status: 'READY', reason: CODEX_SIGNED_IN_MESSAGE });
-          else output.line(CODEX_SIGNED_IN_MESSAGE);
-          return 0;
-        }
         if (outcome === 'not_approved') {
           if (json)
             output.json({
               status: 'ACTION_REQUIRED',
-              reason: CONNECT_NOT_APPROVED_MESSAGE,
-              actions: ['mnemonik connect codex'],
+              reason: login.notApproved,
+              actions: [`mnemonik connect ${host}`],
             });
-          else output.line(CONNECT_NOT_APPROVED_MESSAGE);
+          else output.line(login.notApproved);
           return 1;
         }
+        // A tool that could not be started at all still has its own instructions.
+        if (outcome !== 'signed_in') break;
+        if (!json) output.line(login.signedIn);
+        signedIn.push(login.signedIn);
       }
-      // A tool that could not be started at all still has its own instructions.
+      if (signedIn.length === logins.length) {
+        const next = host === 'hermes' ? await finishHermesSignIn(parsed, deps, output) : undefined;
+        if (json)
+          output.json({
+            status: 'READY',
+            reason: signedIn.join(' '),
+            ...(next ? { actions: [next] } : {}),
+          });
+        else if (next) output.line(next);
+        return 0;
+      }
+    }
+    // Studio is authorized, or is not part of this installation: only Companion is left to do.
+    if (companionPending && (connected || signedIn.length || editor?.mcp !== 'ready')) {
+      const reason = companionLines.not_authorized;
+      const actions = hermesLoginSteps('mnemonik-companion');
+      if (json) output.json({ status: 'ACTION_REQUIRED', reason, actions });
+      else for (const line of [reason, ...actions]) output.line(line);
+      return 3;
     }
     const reason =
       editor?.mcp === 'invalid' && editor.unreadable
@@ -2772,7 +2900,9 @@ export async function runCli(args: string[], deps: CliDependencies = {}): Promis
             : `${tool} MCP: not set up on this computer.`;
     const actions =
       editor?.mcp === 'ready'
-        ? editorAuthorizationRows([host])
+        ? host === 'hermes'
+          ? hermesLoginSteps('mnemonik')
+          : editorAuthorizationRows([host])
         : [
             editor?.mcp === 'invalid'
               ? UNREADABLE_SETTINGS_ACTION

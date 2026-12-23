@@ -11,9 +11,10 @@ import { isAbsolute } from 'node:path';
 import { isDeepStrictEqual, promisify, stripVTControlCharacters } from 'node:util';
 import { parse as parseToml, TomlError } from 'smol-toml';
 
-export type HostName = 'claude-code' | 'codex' | 'cursor' | 'antigravity';
+export type HostName = 'claude-code' | 'codex' | 'cursor' | 'antigravity' | 'hermes';
 export interface Target {
-  component: 'hooks' | 'mcp';
+  /** `companion` is Mnemonik Companion, a product of its own; Hermes Agent only. */
+  component: 'hooks' | 'mcp' | 'companion';
   scope: 'user' | 'project';
   projectRoot?: string;
   /** Absolute dispatcher path, already verified by the CLI runtime store. */
@@ -39,6 +40,12 @@ export interface FileChange {
   content: Buffer;
   mode?: number;
   remove?: true;
+  /**
+   * The host's own command writes this file. `content` is then the file as it
+   * is now; the installer backs it up, calls `run` in place of writing, and
+   * records what the command left.
+   */
+  run?(): Promise<void>;
 }
 export interface AdapterWriter {
   stage(change: FileChange): Promise<void>;

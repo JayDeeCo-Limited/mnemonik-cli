@@ -1,7 +1,8 @@
 import { lstat, readdir, realpath } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
-import { join, posix, win32 } from 'node:path';
+import { basename, dirname, join, posix, win32 } from 'node:path';
 import { stateDirectory } from '@mnemonik/local-setup';
+import { hermesRoot } from '../install/adapters.js';
 const within = (path, parent, platform) => {
     const candidate = platform === 'win32' ? path.toLowerCase() : path;
     const boundary = platform === 'win32' ? parent.toLowerCase() : parent;
@@ -52,6 +53,8 @@ async function broadWorkspace(root) {
     }
     return false;
 }
+/** What Hermes's home project is called: its folder is `.hermes`, or a profile's name. */
+export const hermesProjectName = (folder) => basename(dirname(folder)) === 'profiles' ? `Hermes (${basename(folder)})` : 'Hermes';
 export async function evaluateRoot(resolution, options) {
     const platform = options.platform ?? process.platform;
     const env = options.env ?? process.env;
@@ -60,6 +63,10 @@ export async function evaluateRoot(resolution, options) {
     const home = await canonical(options.home ?? homedir(), platform);
     const temporary = await canonical(tmpdir(), platform);
     const state = await canonical(stateDirectory(platform, env, home), platform);
+    const hermes = await canonical(hermesRoot(home, env, platform), platform);
+    if (options.allowHermesHome &&
+        (root === hermes || paths.dirname(root) === paths.join(hermes, 'profiles')))
+        return { allowed: true, root, reason: 'hermes_home', nonGit: true };
     if (root === paths.parse(root).root)
         return { allowed: false, root, reason: 'filesystem_root' };
     if (root === home)
@@ -74,16 +81,17 @@ export async function evaluateRoot(resolution, options) {
             env.APPDATA ?? paths.join(home, 'AppData', 'Roaming'),
         ].some((directory) => within(root, paths.resolve(directory), platform)))
         return { allowed: false, root, reason: 'user_data_directory' };
-    if ([
-        '.claude',
-        '.codex',
-        '.cursor',
-        '.grok',
-        '.copilot',
-        '.gemini',
-        '.antigravity',
-        '.mnemonik',
-    ].some((name) => within(root, paths.join(home, name), platform)))
+    if (within(root, hermes, platform) ||
+        [
+            '.claude',
+            '.codex',
+            '.cursor',
+            '.grok',
+            '.copilot',
+            '.gemini',
+            '.antigravity',
+            '.mnemonik',
+        ].some((name) => within(root, paths.join(home, name), platform)))
         return { allowed: false, root, reason: 'host_config_directory' };
     const nonGit = 'repository' in resolution && resolution.repository.kind === 'plain';
     if (nonGit && (await broadWorkspace(root)))

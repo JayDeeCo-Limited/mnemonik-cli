@@ -4,7 +4,9 @@ import { dirname, join } from 'node:path';
 import { createCredentialAdapter, CredentialSessionUnavailableError } from '@mnemonik/credentials';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ensureLauncher } from '../src/launcher.js';
+import { mcpAuthorization } from '../src/auth/status.js';
 import { runCli, type CliDependencies } from '../src/router.js';
+import { authorizationEntries } from '../src/status.js';
 
 // `mnemonik status` names each separately authorized part on this computer,
 // one line each and never dropped: every installed coding tool's MCP
@@ -487,4 +489,25 @@ describe('hooks and scanner authorizations of their own', () => {
       '\nScanner: not authorized. Mnemonik no longer accepts its authorization.\n'
     );
   }, 30_000);
+});
+
+it('gives Companion in Hermes a line of its own, only when it is installed', () => {
+  const lines = (companion?: Parameters<typeof authorizationEntries>[0]['companion']) =>
+    authorizationEntries({
+      tools: [],
+      mcp: new Map([['hermes', mcpAuthorization(undefined, undefined)]]),
+      ...(companion ? { companion } : {}),
+      conditions: [],
+      scanner: 'authorized',
+      cli: { state: 'signed_in', email: null },
+    })
+      .filter((entry) => entry.component === 'companion')
+      .map((entry) => entry.line);
+  expect(lines()).toEqual([]);
+  expect(lines({ state: 'renewable', expiresAt: null })).toEqual([
+    'Hermes Agent Companion: authorized.',
+  ]);
+  expect(lines({ state: 'missing', expiresAt: null })).toEqual([
+    'Hermes Agent Companion: not authorized. Run: mnemonik connect hermes',
+  ]);
 });

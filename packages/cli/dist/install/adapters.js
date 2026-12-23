@@ -1,13 +1,15 @@
+import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { bytesAt } from './journal.js';
-export const launchHosts = ['claude-code', 'codex', 'cursor', 'antigravity'];
+export const launchHosts = ['claude-code', 'codex', 'cursor', 'antigravity', 'hermes'];
 export const hostOrder = launchHosts;
 export const launchHostLabels = {
     'claude-code': 'Claude Code',
     codex: 'Codex',
     cursor: 'Cursor',
     antigravity: 'Antigravity',
+    hermes: 'Hermes Agent',
 };
 // The caller supplies a freshly verified store result, never an npm cache path.
 const loadAdapter = (runtime) => import(pathToFileURL(join(dirname(runtime.entry), 'adapter.js')).href);
@@ -16,6 +18,7 @@ export const hostPackageImports = {
     codex: loadAdapter,
     cursor: loadAdapter,
     antigravity: loadAdapter,
+    hermes: loadAdapter,
 };
 export class SimulatedHostAdapter {
     name;
@@ -84,11 +87,39 @@ export class SimulatedHostAdapter {
         return true;
     }
 }
+/** The folder Hermes keeps everything in: HERMES_HOME, or the place it picks itself. */
+export function hermesRoot(home, env = process.env, platform = process.platform) {
+    return resolve(env.HERMES_HOME?.trim() ||
+        (platform === 'win32'
+            ? join(env.LOCALAPPDATA?.trim() || join(home, 'AppData', 'Local'), 'hermes')
+            : join(home, '.hermes')));
+}
+/**
+ * The home folder of the Hermes profile in use, found as `hermes` finds it: a
+ * folder under `profiles/` named by HERMES_HOME is taken as given; any other
+ * home follows `active_profile`, the profile the person last switched to.
+ */
+export function hermesHome(home, env = process.env, platform = process.platform) {
+    const root = hermesRoot(home, env, platform);
+    if (basename(dirname(root)) === 'profiles')
+        return root;
+    let profile = '';
+    try {
+        profile = readFileSync(join(root, 'active_profile'), 'utf8').trim();
+    }
+    catch {
+        /* No profile was ever chosen. */
+    }
+    return /^[A-Za-z0-9][\w-]*$/u.test(profile) && profile !== 'default'
+        ? join(root, 'profiles', profile)
+        : root;
+}
 /** Locations shared by read-only discovery and local connection diagnostics. */
 export function userEditorFiles(home, env = process.env) {
     const profile = env.CLAUDE_CONFIG_DIR?.trim();
     const claude = profile ? resolve(profile) : join(home, '.claude');
     const codex = resolve(env.CODEX_HOME?.trim() || join(home, '.codex'));
+    const hermes = hermesHome(home, env);
     const gemini = resolve(env.GEMINI_HOME?.trim() || join(home, '.gemini'));
     return {
         'claude-code': {
@@ -100,6 +131,10 @@ export function userEditorFiles(home, env = process.env) {
         antigravity: {
             hooks: join(gemini, 'config', 'hooks.json'),
             mcp: join(gemini, 'config', 'mcp_config.json'),
+        },
+        hermes: {
+            hooks: join(hermes, 'plugins', 'mnemonik', 'mnemonik.json'),
+            mcp: join(hermes, 'config.yaml'),
         },
     };
 }

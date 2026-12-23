@@ -92,6 +92,12 @@ export declare class Journal implements AdapterWriter {
     stage(change: Target | FileChange): Promise<void>;
     change(target: Target, restore: boolean): Promise<void>;
     commit(target: Target): Promise<void>;
+    /**
+     * A file its own program writes. The backup already exists; what the program
+     * wrote becomes the proposal once it has run, even when it failed halfway, so
+     * a rollback recognises the file and can put the original back.
+     */
+    commitRun(target: Target, run: () => Promise<void>): Promise<Buffer | null>;
     restore(target: Target): Promise<void>;
     restoreFiles(): Promise<boolean>;
     reconcile(): Promise<{

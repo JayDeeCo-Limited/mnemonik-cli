@@ -13,6 +13,14 @@ test('names the coding tool from software id, then client name, then client id h
     'antigravity'
   );
   assert.equal(hostForGrantClient({ clientId: 'x', clientName: 'Cursor' }), 'cursor');
+  // Hermes Agent 1.0.8's own metadata document, which leaves no stored name.
+  assert.equal(
+    hostForGrantClient({
+      clientId: 'https://nousresearch.github.io/hermes-agent/docs/oauth/client-metadata.json',
+    }),
+    'hermes'
+  );
+  assert.equal(hostForGrantClient({ clientId: 'x', clientName: 'Hermes Agent' }), 'hermes');
   assert.equal(hostForGrantClient({ clientId: 'x', clientName: 'Codex CLI' }), 'codex');
   assert.equal(
     hostForGrantClient({
@@ -29,8 +37,9 @@ test('names the coding tool from software id, then client name, then client id h
   );
 });
 
-test('Codex signs in through mnemonik connect; Claude Code and Cursor only inside the tool', () => {
+test('Codex and Hermes sign in through mnemonik connect; Claude Code and Cursor only inside the tool', () => {
   assert.deepEqual(CODING_TOOL_SIGN_IN.codex, { kind: 'connect' });
+  assert.deepEqual(CODING_TOOL_SIGN_IN.hermes, { kind: 'connect' });
   assert.equal(CODING_TOOL_SIGN_IN['claude-code'].kind, 'in_tool');
   assert.equal(CODING_TOOL_SIGN_IN.cursor.kind, 'in_tool');
 });

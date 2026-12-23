@@ -13,7 +13,7 @@ import {
   utimes,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { execFile as execFileCallback, spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -180,6 +180,19 @@ it('replaces an effect-free stale context for the same folder', async () => {
   expect((await f.record()).operationId).not.toBe(staleOperation);
   expect(f.transport.consumeSetupRequest).toHaveBeenCalledTimes(1);
   expect(JSON.parse(await readFile(f.file, 'utf8')).projectId).toBe(projectId);
+});
+
+it('names a new project after its folder unless the caller names it', async () => {
+  for (const displayName of [undefined, 'Hermes']) {
+    const f = await fixture();
+    await createProjectSetupExecutor(f.deps).ensureProject({
+      ...f.options,
+      ...(displayName ? { displayName } : {}),
+    });
+    expect(f.transport.consumeSetupRequest).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'create', displayName: displayName ?? basename(f.root) })
+    );
+  }
 });
 
 it('refuses to write every project UUID the shared identity parser refuses', async () => {

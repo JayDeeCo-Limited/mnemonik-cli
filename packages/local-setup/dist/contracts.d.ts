@@ -55,6 +55,8 @@ export interface EnsureOptions {
     cwd: string;
     owner?: Owner;
     allowCreate: boolean;
+    /** What a new project is called; the folder's name by default. */
+    displayName?: string;
     /** Act on exactly `cwd`, not the project it sits in: init, link or setup of a named folder. */
     namedRoot?: true;
     intent?: {

@@ -3,6 +3,7 @@ import type { Readable } from 'node:stream';
 import type { Output } from '../output.js';
 import { DEVICE_APPROVAL_INSTRUCTION } from '../auth/device.js';
 import type { JournalData } from '../install/journal.js';
+import type { LaunchHost } from '../install/adapters.js';
 
 export interface JourneyValues {
   scannerFailureMessage?: string;
@@ -12,7 +13,9 @@ export interface JourneyValues {
   remaining?: number;
   reason?: string;
   action?: string;
-  hosts?: readonly ('claude-code' | 'codex' | 'cursor' | 'antigravity')[];
+  hosts?: readonly LaunchHost[];
+  /** False when no coding tool could be set up. */
+  installed?: boolean;
 }
 
 export interface SetupItem {
@@ -85,6 +88,7 @@ export function editorAuthorizationRows(hosts: JourneyValues['hosts'] = []): str
     ...(selected.has('antigravity')
       ? ['Antigravity      type /mcp, choose mnemonik, then sign in']
       : []),
+    ...(selected.has('hermes') ? ['Hermes Agent     run mnemonik connect hermes'] : []),
   ];
 }
 
@@ -125,7 +129,7 @@ export function renderJourney(screen: string, output: Output, v: JourneyValues =
     done: authorization,
     indexing_done: ['  ✓ Indexing set up.', ''],
     indexing_skipped: [
-      '  ✓ Installed.',
+      ...(v.installed === false ? [] : ['  ✓ Installed.']),
       ...(authorization.length ? ['', ...authorization] : []),
       '  Indexing was skipped. Run mnemonik install to set it up later.',
       '',

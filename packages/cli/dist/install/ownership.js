@@ -17,7 +17,7 @@ export async function readOwnership(state) {
         !Array.isArray(record.targets) ||
         record.targets.some((t) => !t.id ||
             !t.profilePath ||
-            !['hooks', 'mcp'].includes(t.component) ||
+            !['hooks', 'mcp', 'companion'].includes(t.component) ||
             !Array.isArray(t.files) ||
             t.files.some((file) => file.created !== undefined && file.created !== true)))
         throw new Error('ownership_invalid');

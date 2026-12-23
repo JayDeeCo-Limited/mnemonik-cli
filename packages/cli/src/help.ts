@@ -52,10 +52,12 @@ Usage: mnemonik install [options]
 
 Options
   --hosts <list>              Coding tools to connect: claude-code, codex,
-                              cursor, antigravity. Default: every one found on
-                              this machine.
-  --components <list>         Set up only these parts: hooks, mcp, scanner.
-                              Default: all three.
+                              cursor, antigravity, hermes. Default: every one
+                              found on this machine.
+  --components <list>         Set up only these parts: hooks, mcp, scanner,
+                              companion. Default: hooks, mcp and scanner.
+                              companion is Mnemonik Companion for Hermes
+                              Agent, on plans that include it.
   --scan-roots <list>         Project folders to index, comma separated.
   --exclusions <list>         Folders inside those to skip, comma separated.
   --without-scanner           Connect coding tools only; do not index anything.
@@ -132,16 +134,16 @@ Example
   ],
   [
     'connect',
-    `Sign a coding tool in to Mnemonik. For Codex, prints one link; open it in
-any browser, approve, and Codex on this machine is signed in, including over
-SSH. For Claude Code and Cursor, prints the steps to sign in inside the
+    `Sign a coding tool in to Mnemonik. For Codex and Hermes Agent, prints one
+link; open it in any browser, approve, and the tool on this machine is signed
+in, including over SSH. For the others, prints the steps to sign in inside the
 coding tool.
 
 Usage: mnemonik connect <tool>
 
 Arguments
-  <tool>                      claude-code, codex, cursor, or antigravity.
-                              Required.
+  <tool>                      claude-code, codex, cursor, antigravity or
+                              hermes. Required.
 
 Example
   mnemonik connect codex
@@ -299,7 +301,7 @@ Usage: mnemonik update [options]
 
 Options
   --host <tool>               Update one coding tool's hooks only:
-                              claude-code, codex, cursor, antigravity.
+                              claude-code, codex, cursor, antigravity, hermes.
   --component scanner         Update background indexing only.
   --automatic                 Print nothing. Used by scheduled updates.
 
@@ -317,8 +319,8 @@ Usage: mnemonik repair [options]
 
 Options
   --host <tool>               Repair one coding tool only: claude-code, codex,
-                              cursor, antigravity.
-  --component <name>          Repair one part only: hooks, mcp.
+                              cursor, antigravity, hermes.
+  --component <name>          Repair one part only: hooks, mcp, companion.
   --apply                     Also switch Codex's hooks back on if Codex has
                               them turned off. Only when repair asks for it.
 
@@ -417,7 +419,7 @@ Usage: mnemonik auth status [--host <tool>]
 
 Options
   --host <tool>               One coding tool only: claude-code, codex, cursor,
-                              antigravity.
+                              antigravity, hermes.
 
 Example
   mnemonik auth status
@@ -433,7 +435,7 @@ Usage: mnemonik auth logout [--host <tool>] [--confirm]
 
 Options
   --host <tool>               Sign out one coding tool: claude-code, codex,
-                              cursor, antigravity.
+                              cursor, antigravity, hermes.
   --component scanner         Revoke background indexing's access to your
                               account. Indexing stops on its next upload.
   --confirm                   Skip the question.
@@ -673,7 +675,7 @@ Usage: mnemonik hooks log [options]
 
 Options
   --host <tool>               One coding tool only: claude-code, codex, cursor,
-                              antigravity.
+                              antigravity, hermes.
   --last <n>                  How many runs to show. Default: 20.
   --follow                    Keep watching and show each run as it ends.
                               Press Ctrl-C to stop.

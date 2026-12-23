@@ -12,6 +12,8 @@ import { type ReadinessCondition, resolveProjectIdentity } from '@mnemonik/share
 import { type ClaudeCodeStoreOptions } from './auth/claudeCodeSignIn.js';
 import { type CodexStoreOptions } from './auth/codexAuthorization.js';
 import { type CursorStoreOptions } from './auth/cursorAuthorization.js';
+import { type HermesGateway } from './install/hermesGateway.js';
+import { type HermesServer, type HermesStoreOptions } from './auth/hermesAuthorization.js';
 import { type EditorLoginOverrides } from './auth/pkce.js';
 import { type ScannerPickerResult } from './scanner/picker.js';
 import { type InstallDependencies } from './install/transaction.js';
@@ -31,10 +33,16 @@ export declare const SCANNER_REMOVED_LINE = "Background indexing removed from th
 export declare const dataDeletePrompt: (projectId: string) => string;
 export declare const stillWatchedLine: (root: string) => string;
 export declare const identityFileKeptLine = "This folder's .mnemonik.json still points at the deleted project. Connecting the folder again creates a new project.";
-export declare const CODEX_SIGNED_IN_MESSAGE = "Codex MCP: authorized.";
+export declare const signedInMessage: (tool: string) => string;
 /** For the agent running `connect --json`: what to do with the link it was given. */
-export declare const SIGN_IN_LINK_REASON = "Give this link to the person to authorize Codex MCP. This command finishes when they do.";
-export declare const CONNECT_NOT_APPROVED_MESSAGE = "Codex MCP was not authorized in time. Run mnemonik connect codex to try again.";
+export declare const signInLinkReason: (tool: string) => string;
+export declare const connectNotApprovedMessage: (tool: string, host: string) => string;
+/** Mnemonik Companion is a connection of its own, with its own sign-in. */
+export declare const COMPANION_SIGNED_IN = "Hermes Agent Companion: authorized.";
+/** What to do when `connect hermes` could not start Hermes's sign-in itself. */
+export declare const hermesLoginSteps: (server: HermesServer) => string[];
+export declare const HERMES_RESTART_QUESTION = "Hermes is running and connects to Mnemonik after a restart. Restart it now? [y/N]";
+export declare const HERMES_RESTART_LATER = "Restart Hermes to finish: hermes gateway restart --detach";
 export declare function maintenanceExitCode(results: readonly Pick<HostResult, 'status'>[]): number;
 export declare const help: string;
 export interface CliDependencies {
@@ -63,6 +71,8 @@ export interface CliDependencies {
     /** The npm registry, for the status update hint. */
     registryFetch?: typeof fetch;
     editorLogin?: EditorLoginOverrides;
+    /** The running Hermes that `connect hermes` offers to restart. */
+    hermesGateway?: HermesGateway;
     cliAuth?: {
         signIn(): Promise<unknown>;
         getCliBearer(): Promise<string | {
@@ -91,6 +101,8 @@ export interface CliDependencies {
     codexStore?: Omit<CodexStoreOptions, 'home'>;
     /** Where Cursor's own stored authorization is read: this platform, environment and node:sqlite by default. */
     cursorStore?: Omit<CursorStoreOptions, 'home'>;
+    /** How `status`, `connect` and `auth status` read Hermes's stored MCP authorization. */
+    hermesStore?: Omit<HermesStoreOptions, 'home'>;
     /** `hooks log --follow` stops when this aborts (Ctrl-C by default); the clock and pid probe for tests. */
     hooksLog?: {
         signal?: AbortSignal;

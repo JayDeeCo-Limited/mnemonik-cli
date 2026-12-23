@@ -3,7 +3,7 @@ import diagnosticsChannel from 'node:diagnostics_channel';
 /**
  * Hook dispatcher HTTP timeout budgets + AbortSignal helper.
  *
- * Shared by the Claude Code, Codex, Cursor and Antigravity hook packages.
+ * Shared by the Claude Code, Codex, Cursor, Antigravity and Hermes hook packages.
  * Each host keeps its own event and payload shapes.
  */
 
@@ -63,6 +63,10 @@ export const HOST_HOOK_TIMEOUT_MS = {
   // default is 30 s. Ten seconds leaves the hedged fetch and the edit report
   // room while a stalled server still costs a model call ten seconds at most.
   antigravity: 10_000,
+  // Hermes sets no limit of its own here: our plugin ends the process at this
+  // (TIMEOUT_SECONDS in packages/hermes-hooks/plugin/__init__.py), well inside
+  // the 30 s after which Hermes blocks the tool a stalled plugin was asked about.
+  hermes: 10_000,
 } as const;
 export type HookHost = keyof typeof HOST_HOOK_TIMEOUT_MS;
 
