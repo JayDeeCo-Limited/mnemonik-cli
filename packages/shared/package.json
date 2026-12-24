@@ -1,6 +1,6 @@
 {
   "name": "@mnemonik/shared",
-  "version": "8.13.0",
+  "version": "8.13.2",
   "description": "Shared constants and utilities for Mnemonik packages",
   "repository": {
     "type": "git",
@@ -75,6 +75,6 @@
   },
   "devDependencies": {
     "@types/node": "^20.19.43",
-    "@typescript/native": "npm:typescript@7.0.2"
+    "@typescript/native": "npm:typescript@7.1.2"
   }
 }
