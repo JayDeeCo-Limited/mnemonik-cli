@@ -1,6 +1,6 @@
 {
   "name": "@mnemonik/cli",
-  "version": "0.1.291",
+  "version": "0.1.292",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/JayDeeCo-Limited/mnemonik-cli.git"
@@ -969,12 +969,12 @@
       },
       "hermes": {
         "package": "@mnemonik/hermes-hooks",
-        "version": "0.1.1",
+        "version": "0.1.2",
         "closure": [
           {
             "name": "@mnemonik/hermes-hooks",
-            "version": "0.1.1",
-            "integrity": "sha512-/bjwiGjSd9Cb+lZKdEfmIGUvq/9itkNJjGX42QdRqwssBuvDD/uiSlg24z5BQjoQFiqa0++jl0FSn2rNysXyAA=="
+            "version": "0.1.2",
+            "integrity": "sha512-gmOtbJU4uh7xNGFNcxw3MpJHmfIvhoBUMk/Z2xVGtciAKvMY3SVaxOuVy6S9pjrrsz8psziIW2/iPogY37QxzA=="
           },
           {
             "name": "@mnemonik/credentials",

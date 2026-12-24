@@ -59,6 +59,12 @@ export async function hermesStoredAuthorization(
       : undefined;
   const expiresAt = expires === undefined ? null : new Date(expires).toISOString();
   const current = expires === undefined || expires > (options.now ?? Date.now)();
+  const renewable = present(entry.refresh_token);
+  // Repair can change the requested scopes, but only a new approval can
+  // replace a still-current, access-only sign-in with a renewable one.
+  const scope = object(declaration.oauth) ? declaration.oauth.scope : undefined;
+  if (!renewable && typeof scope === 'string' && scope.split(/\s+/u).includes('offline_access'))
+    return { state: 'missing', expiresAt };
   if (present(entry.access_token) && current) return { state: 'authorized', expiresAt };
-  return { state: present(entry.refresh_token) ? 'renewable' : 'missing', expiresAt };
+  return { state: renewable ? 'renewable' : 'missing', expiresAt };
 }

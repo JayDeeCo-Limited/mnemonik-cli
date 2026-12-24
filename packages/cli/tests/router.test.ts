@@ -2069,6 +2069,50 @@ describe('connect hermes', () => {
     }
   });
 
+  const unavailableEditor: CliDependencies['editorLogin'] = {
+    spawn: (() => {
+      const child = Object.assign(new EventEmitter(), { stdout: null, stderr: null, kill() {} });
+      globalThis.queueMicrotask(() => child.emit('error', new Error('ENOENT')));
+      return child;
+    }) as unknown as NonNullable<CliDependencies['editorLogin']>['spawn'],
+  };
+
+  it.each(['mnemonik', 'mnemonik-companion'] as const)(
+    'asks for fresh consent only for %s when its old access token is still current',
+    async (stale) => {
+      const config =
+        STUDIO +
+        '    oauth: { scope: "mcp:use offline_access" }\n' +
+        COMPANION +
+        '    oauth: { scope: "companion:use offline_access" }\n';
+      const { deps, stdout } = fixture();
+      deps.grantFetch = async () =>
+        Response.json({
+          account: 'owner',
+          grants: [{ clientName: 'Hermes Agent', status: 'connected', lastUsedAt: null }],
+        });
+      const profile = join(deps.home as string, '.hermes');
+      const store = join(profile, 'mcp-tokens');
+      mkdirSync(store, { recursive: true });
+      writeFileSync(join(profile, 'config.yaml'), config);
+      for (const server of ['mnemonik', 'mnemonik-companion']) {
+        writeFileSync(
+          join(store, `${server}.json`),
+          JSON.stringify({
+            access_token: 'never-shown',
+            expires_at: Date.now() / 1000 + 3600,
+            ...(server === stale ? {} : { refresh_token: 'never-shown-either' }),
+          })
+        );
+      }
+      // Without a runnable editor the CLI must name the server to sign back in to.
+      deps.editorLogin = unavailableEditor;
+      expect(await runCli(['connect', 'hermes', '--json'], deps)).toBe(3);
+      expect(JSON.parse(stdout.text).actions).toEqual(hermesLoginSteps(stale));
+      expect(stdout.text).not.toContain('never-shown');
+    }
+  );
+
   it('signs in only Companion when it is installed alone, and nothing once that is done', async () => {
     const { deps, stdout, editor, commands } = await ready(
       false,
@@ -2096,13 +2140,7 @@ describe('connect hermes', () => {
   it("gives Hermes's own commands when its sign-in cannot be started from here", async () => {
     const { deps, stdout, editor } = await ready(false);
     await editor.close();
-    deps.editorLogin = {
-      spawn: (() => {
-        const child = Object.assign(new EventEmitter(), { stdout: null, stderr: null, kill() {} });
-        globalThis.queueMicrotask(() => child.emit('error', new Error('ENOENT')));
-        return child;
-      }) as unknown as NonNullable<CliDependencies['editorLogin']>['spawn'],
-    };
+    deps.editorLogin = unavailableEditor;
     expect(await runCli(['connect', 'hermes'], deps)).toBe(3);
     expect(stdout.text).toBe(
       `Hermes Agent MCP: not authorized.\n${hermesLoginSteps('mnemonik').join('\n')}\n`
